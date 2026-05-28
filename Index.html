@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THE LOST FACTOR: พลิกวิกฤตอาณาจักรที่สาบสูญ</title>
+    <!-- นำเข้า Tailwind CSS ผ่าน CDN เพื่อความงดงามและยืดหยุ่นสูง -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- นำเข้า React และ Babel สำหรับรัน JSX บนบราวเซอร์โดยตรง ชนิดไม่ต้องลงโปรแกรมเพิ่ม -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { 
+            background-color: #05010a; 
+            font-family: system-ui, -apple-system, sans-serif; 
+            color: #f1f5f9;
+        }
+        .prevent-split { 
+            word-break: keep-all; 
+            white-space: nowrap; 
+        }
+        .animate-spin-slow { 
+            animation: spin 25s linear infinite; 
+        }
+        @keyframes spin { 
+            from { transform: rotate(0deg); } 
+            to { transform: rotate(360deg); } 
+        }
+        /* แอนิเมชันสำหรับเอฟเฟกต์สะสมการ์ดเรืองแสงทองคำรังสีรอบทิศทางพรีเมียม */
+        @keyframes glistenglow {
+          0%, 100% {
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.5), inset 0 0 15px rgba(245, 158, 11, 0.2);
+            border-color: rgba(245, 158, 11, 0.7);
+            transform: scale(1);
+          }
+          50% {
+            box-shadow: 0 0 55px rgba(245, 158, 11, 0.95), inset 0 0 25px rgba(245, 158, 11, 0.5);
+            border-color: rgba(251, 191, 36, 1);
+            transform: scale(1.03);
+          }
+        }
+        .glowing-card-animation {
+          animation: glistenglow 2s ease-in-out infinite alternate;
+        }
+        /* เรืองแสงลอยตัวสำหรับโลโก้ปราสาท */
+        .card-glow-gold {
+            box-shadow: 0 0 30px #f59e0b;
+            animation: floatCard 2s ease-in-out infinite alternate;
+        }
+        @keyframes floatCard {
+            from { transform: translateY(0px) rotate(0deg); }
+            to { transform: translateY(-12px) rotate(2deg); }
+        }
+        /* เรืองแสงสำหรับเหรียญรางวัลระดับต่างๆ */
+        .medal-glow-bronze { filter: drop-shadow(0 0 10px rgba(180, 83, 9, 0.6)); }
+        .medal-glow-silver { filter: drop-shadow(0 0 10px rgba(148, 163, 184, 0.6)); }
+        .medal-glow-gold { filter: drop-shadow(0 0 15px rgba(245, 158, 11, 0.8)); }
+        .medal-glow-diamond { filter: drop-shadow(0 0 20px rgba(34, 211, 238, 0.9)); }
+        /* แอนิเมชันสำหรับตัวละครขยับขึ้นลง */
+        .animate-character-float {
+            animation: characterFloat 3s ease-in-out infinite alternate;
+        }
+        @keyframes characterFloat {
+            from { transform: translateY(0px); }
+            to { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between overflow-x-hidden select-none">
+
+    <div id="root"></div>
+
+    <!-- โค้ดระบบหลักประมวลผลด้วย Babel -->
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- CONFIG & CONSTANTS ---
+        const apiKey = ""; // ตัวแปรคีย์เวทมนตร์สำหรับเชื่อมต่อกับสภา Gemini API ที่รันไทม์
+
+        const CLASSES = {
+          altus: { id: 'altus', name: 'อัศวินอัลทัส (Altus)', title: 'ผู้พิทักษ์ดวงดารา', icon: 'shield', color: 'from-blue-600 via-indigo-700 to-cyan-500' },
+          primus: { id: 'primus', name: 'นักธนูไพรมัส (Primus)', title: 'เนตรทิพย์สังเกตแกน', icon: 'target', color: 'from-emerald-600 via-teal-700 to-green-400' },
+          selena: { id: 'selena', name: 'จอมเวทเซเลน่า (Selena)', title: 'ผู้ควบคุมพลาสม่ามืด', icon: 'clock', color: 'from-purple-600 via-fuchsia-700 to-pink-500' },
+          darkos: { id: 'darkos', name: 'นักรบดาร์คอส (Darkos)', title: 'ดาบเพลิงดาวหางโลกันตร์', icon: 'swords', color: 'from-red-600 via-orange-700 to-rose-500' }
+        };
+
+        const PRIME_CARDS = [2, 3, 5, 7, 11, 13, 17, 19];
+        
+        // ขยายช่วงชุดตัวเลขโจทย์ของเลเวลต่างๆ ป้องกันโจทย์ซ้ำซาก
+        const LEVEL_PRESETS = {
+          easy: { name: 'ง่าย (Easy)', targets: [12, 16, 18, 20, 24, 28, 30, 32, 36, 40, 44, 48, 50], time: 45 },
+          medium: { name: 'ปานกลาง (Medium)', targets: [42, 45, 50, 54, 56, 60, 63, 70, 72, 80, 84, 90, 96, 98, 100], time: 60 },
+          hard: { name: 'ยาก (Hard)', targets: [100, 108, 112, 120, 126, 135, 144, 150, 162, 180, 192, 196, 200], time: 90 }
+        };
+
+        // --- GLOBAL HELPER FUNCTIONS & COMPONENT DECLARATIONS ---
+        
+        // ฟังก์ชันสำหรับคำนวณและประเมินผลระดับขั้นผู้กล้าในโหมดเดี่ยว
+        function getSoloRankInfo(score) {
+          if (score <= 1) {
+            return { 
+              rank: 'C', 
+              title: 'Factor Novice (ผู้เริ่มต้น)', 
+              color: 'text-amber-600', 
+              medal: 'bronze', 
+              desc: 'รอยเลื่อนดินแดนเพิ่งเริ่มคลายตัว! พยายามเข้าไว้ผู้กล้า ลองฝึกฝนทักษะการคำนวณในคัมภีร์เพิ่มขึ้น เพื่อกลับมากอบกู้นูเมราลาใหม่อีกครั้ง!' 
+            };
+          }
+          if (score <= 4) {
+            return { 
+              rank: 'B', 
+              title: 'Factor Adept (ผู้ชำนาญ)', 
+              color: 'text-slate-300', 
+              medal: 'silver', 
+              desc: 'ฝีมือไม่ธรรมดา! คุณสามารถประสานเศษเสี้ยวจำนวนเฉพาะได้คล่องแคล่ว อาณาจักรเริ่มสัมผัสได้ถึงแสงสว่างอันอบอุ่นอีกครั้ง!' 
+            };
+          }
+          if (score <= 7) {
+            return { 
+              rank: 'A', 
+              title: 'Factor Master (ผู้เชี่ยวชาญ)', 
+              color: 'text-yellow-400', 
+              medal: 'gold', 
+              desc: 'ยอดเยี่ยมอย่างยิ่ง! พลังปัญญาตัวคูณของคุณสามารถคืนชีพเปลือกทวีปได้เป็นจำนวนมาก แสงอาทิตย์สีทองกำลังแผ่คลุมไปทั่วจักรวาล!' 
+            };
+          }
+          return { 
+            rank: 'S', 
+            title: 'Legendary Factor Architect (สถาปนิกในตำนาน)', 
+            color: 'text-cyan-400', 
+            medal: 'diamond', 
+            desc: 'ระดับตำนานสูงสุด! คุณคือสถาปนิกผู้กุมความลับทั้งหมดของตัวคูณ พลังของคุณลบล้างคำสาปทมิฬของ The Divider ไปจนหมดสิ้น นูเมราลากลับมารุ่งเรืองเป็นนิรันดร์!' 
+          };
+        }
+
+        // คอมโพเนนต์เขียนไอคอน SVG แบบ Inline เพื่อหลีกเลี่ยงบั๊ก removeChild ของ React 18 อย่างถาวร
+        function CustomIcon({ name, className = "w-5 h-5 inline-block text-current" }) {
+          const baseSvgProps = {
+            className,
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "currentColor",
+            strokeWidth: "2",
+            strokeLinecap: "round",
+            strokeLinejoin: "round"
+          };
+
+          switch (name) {
+            case 'globe':
+              return (
+                <svg {...baseSvgProps}>
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                  <path d="M2 12h20" />
+                </svg>
+              );
+            case 'music':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="M9 18V5l12-2v13" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="16" r="3" />
+                </svg>
+              );
+            case 'volume-2':
+              return (
+                <svg {...baseSvgProps}>
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </svg>
+              );
+            case 'volume-x':
+              return (
+                <svg {...baseSvgProps}>
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <line x1="22" y1="9" x2="16" y2="15" />
+                  <line x1="16" y1="9" x2="22" y2="15" />
+                </svg>
+              );
+            case 'shield':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+              );
+            case 'target':
+              return (
+                <svg {...baseSvgProps}>
+                  <circle cx="12" cy="12" r="10" />
+                  <circle cx="12" cy="12" r="6" />
+                  <circle cx="12" cy="12" r="2" />
+                </svg>
+              );
+            case 'clock':
+              return (
+                <svg {...baseSvgProps}>
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+              );
+            case 'swords':
+              return (
+                <svg {...baseSvgProps}>
+                  <polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" />
+                  <line x1="13" y1="19" x2="19" y2="13" />
+                  <line x1="16" y1="16" x2="20" y2="20" />
+                  <line x1="19" y1="21" x2="21" y2="19" />
+                  <polyline points="9.5 17.5 21 6 21 3 18 3 6.5 14.5" />
+                  <line x1="11" y1="19" x2="5" y2="13" />
+                  <line x1="8" y1="16" x2="4" y2="20" />
+                  <line x1="5" y1="21" x2="3" y2="19" />
+                </svg>
+              );
+            case 'map':
+              return (
+                <svg {...baseSvgProps}>
+                  <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+                  <line x1="9" y1="3" x2="9" y2="18" />
+                  <line x1="15" y1="6" x2="15" y2="21" />
+                </svg>
+              );
+            case 'book':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5v-15z" />
+                </svg>
+              );
+            case 'book-open':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+              );
+            case 'play':
+              return (
+                <svg {...baseSvgProps}>
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+              );
+            case 'sparkles':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+                  <path d="m5 3 1 2.5L8.5 6 6 7 5 9.5 4 7 1.5 6 4 5.5z" />
+                  <path d="m19 17 1 2.5 2.5.5-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" />
+                </svg>
+              );
+            case 'rotate-ccw':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <polyline points="3 3 3 8 8 8" />
+                </svg>
+              );
+            case 'user':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              );
+            case 'award':
+              return (
+                <svg {...baseSvgProps}>
+                  <circle cx="12" cy="8" r="7" />
+                  <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" />
+                </svg>
+              );
+            case 'skull':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v2a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-2a8 8 0 0 0-8-8z" />
+                  <path d="M9 16c1.5 1.5 4.5 1.5 6 0M10 22h4v-2h-4z" />
+                </svg>
+              );
+            case 'alert-triangle':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              );
+            case 'lightbulb':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5\A6 6 0 0 0 6 8c0 1 .5 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                  <path d="M9 18h6" />
+                  <path d="M10 22h4" />
+                </svg>
+              );
+            case 'chevron-right':
+              return (
+                <svg {...baseSvgProps}>
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              );
+            case 'home':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  <polyline points="9 22 9 12 15 12 15 22" />
+                </svg>
+              );
+            case 'help':
+              return (
+                <svg {...baseSvgProps}>
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              );
+            case 'crown':
+              return (
+                <svg {...baseSvgProps}>
+                  <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z" />
+                  <path d="M3 20h18v2H3z" />
+                </svg>
+              );
+            case 'skip':
+              return (
+                <svg {...baseSvgProps}>
+                  <polygon points="5 4 15 12 5 20 5 4" />
+                  <line x1="19" y1="5" x2="19" y2="19" />
+                </svg>
+              );
+            default:
+              return (
+                <svg {...baseSvgProps}>
+                  <circle cx="12" cy="12" r="10" />
+                </svg>
+              );
+          }
+        }
+
+        // คอมโพเนนต์เหรียญรางวัล 3D SVG เรืองแสงสุดอลังการ แยกตามระดับแรงก์ (กู้คืนเพื่อสลายบั๊ก CosmicMedal is not defined)
+        function CosmicMedal({ type }) {
+          switch (type) {
+            case 'bronze':
+              return (
+                <div className="w-32 h-32 mx-auto medal-glow-bronze flex items-center justify-center relative">
+                  <svg className="w-full h-full" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="42" fill="url(#bronzeRadial)" stroke="#b45309" strokeWidth="3" />
+                    <circle cx="50" cy="50" r="34" fill="none" stroke="#78350f" strokeWidth="2" strokeDasharray="4 2" />
+                    <polygon points="50,22 53,28 60,28 55,32 57,38 50,34 43,38 45,32 40,28 47,28" fill="#f59e0b" />
+                    <text x="50" y="62" fill="#f59e0b" fontSize="24" fontWeight="bold" textAnchor="middle" fontFamily="monospace">C</text>
+                    <defs>
+                      <radialGradient id="bronzeRadial" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="#d97706" />
+                        <stop offset="70%" stopColor="#78350f" />
+                        <stop offset="100%" stopColor="#451a03" />
+                      </radialGradient>
+                    </defs>
+                  </svg>
+                </div>
+              );
+            case 'silver':
+              return (
+                <div className="w-32 h-32 mx-auto medal-glow-silver flex items-center justify-center relative">
+                  <svg className="w-full h-full" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="42" fill="url(#silverRadial)" stroke="#94a3b8" strokeWidth="3" />
+                    <circle cx="50" cy="50" r="34" fill="none" stroke="#475569" strokeWidth="2" strokeDasharray="6 3" />
+                    <path d="M30,45 Q40,30 50,42 Q60,30 70,45 Q50,55 30,45 Z" fill="#cbd5e1" opacity="0.4" />
+                    <text x="50" y="64" fill="#f1f5f9" fontSize="26" fontWeight="bold" textAnchor="middle" fontFamily="monospace">B</text>
+                    <defs>
+                      <radialGradient id="silverRadial" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="#f1f5f9" />
+                        <stop offset="60%" stopColor="#64748b" />
+                        <stop offset="100%" stopColor="#1e293b" />
+                      </radialGradient>
+                    </defs>
+                  </svg>
+                </div>
+              );
+            case 'gold':
+              return (
+                <div className="w-32 h-32 mx-auto medal-glow-gold flex items-center justify-center relative">
+                  <div className="absolute inset-0 bg-amber-500/10 rounded-full animate-ping" style={{ animationDuration: '3s' }}></div>
+                  <svg className="w-full h-full relative z-10" viewBox="0 0 100 100">
+                    <polygon points="50,5 63,30 95,35 70,55 78,90 50,72 22,90 30,55 5,35 37,30" fill="url(#goldRadial)" stroke="#f59e0b" strokeWidth="2.5" />
+                    <circle cx="50" cy="48" r="18" fill="#030712" stroke="#fbbf24" strokeWidth="1.5" />
+                    <text x="50" y="56" fill="#fbbf24" fontSize="22" fontWeight="bold" textAnchor="middle" fontFamily="monospace">A</text>
+                    <defs>
+                      <radialGradient id="goldRadial" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="#fffbeb" />
+                        <stop offset="30%" stopColor="#fbbf24" />
+                        <stop offset="80%" stopColor="#d97706" />
+                        <stop offset="100%" stopColor="#78350f" />
+                      </radialGradient>
+                    </defs>
+                  </svg>
+                </div>
+              );
+            case 'diamond':
+              return (
+                <div className="w-32 h-32 mx-auto medal-glow-diamond flex items-center justify-center relative">
+                  <div className="absolute inset-0 bg-cyan-500/20 rounded-full animate-ping"></div>
+                  <svg className="w-full h-full relative z-10" viewBox="0 0 100 100">
+                    <polygon points="50,2 85,25 98,62 50,98 2,62 15,25" fill="url(#diamondRadial)" stroke="#22d3ee" strokeWidth="3" />
+                    <polygon points="50,15 75,32 85,60 50,85 15,60 25,32" fill="#020617" stroke="#06b6d4" strokeWidth="1.5" opacity="0.8" />
+                    <polygon points="50,25 52,38 65,40 52,42 50,55 48,42 35,40 48,38" fill="#fff" />
+                    <text x="50" y="73" fill="#22d3ee" fontSize="28" fontWeight="black" textAnchor="middle" fontFamily="monospace" className="animate-pulse">S</text>
+                    <defs>
+                      <radialGradient id="diamondRadial" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="#ecfeff" />
+                        <stop offset="40%" stopColor="#67e8f9" />
+                        <stop offset="80%" stopColor="#0891b2" />
+                        <stop offset="100%" stopColor="#083344" />
+                      </radialGradient>
+                    </defs>
+                  </svg>
+                </div>
+              );
+            default:
+              return null;
+          }
+        }
+
+        // โลโก้ปราสาทลอยฟ้าแบบดัดแปลงใหม่ (Global Component)
+        function SciFiCastleLogo() {
+          return (
+            <div className="relative w-80 h-80 mx-auto flex items-center justify-center filter drop-shadow-[0_0_40px_rgba(168,85,247,0.55)]">
+              {/* วงแหวนเวทหมวนวนโคจรลึกลับซ้อน 3 ชั้น */}
+              <div className="absolute inset-0 border-2 border-dashed border-purple-500/10 rounded-full animate-spin-slow"></div>
+              <div className="absolute inset-4 border border-dotted border-fuchsia-500/25 rounded-full animate-spin" style={{ animationDirection: 'reverse', animationDuration: '18s' }}></div>
+              <div className="absolute inset-10 border border-fuchsia-400/15 rounded-full animate-pulse"></div>
+
+              {/* สะเก็ดดาวเวทมนตร์ลอยรอบฐานปราสาท */}
+              <div className="absolute top-10 left-6 w-1 h-1 bg-cyan-400 rounded-full animate-ping"></div>
+              <div className="absolute bottom-16 right-10 w-1.5 h-1.5 bg-amber-400 rounded-full animate-ping" style={{ animationDelay: '1s' }}></div>
+              <div className="absolute top-1/2 right-4 w-1 h-1 bg-fuchsia-400 rounded-full animate-pulse"></div>
+
+              <svg className="w-64 h-64 relative z-10" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {/* 1. เนบิวลาควันเวทมนตร์เรืองแสงจางๆ ใต้ฐานราก */}
+                <path d="M40,150 Q100,120 160,150 Q130,175 70,175 Z" fill="url(#nebulaGlow)" opacity="0.3" filter="blur(8px)" />
+
+                {/* 2. แท่นหินพลังงานคอสมิกลอยตัวแตกแขนงฐานรากของปราสาท */}
+                <path d="M45,130 L155,130 L165,142 L135,158 L65,158 L40,145 Z" fill="url(#castleBaseGrad)" stroke="#d946ef" strokeWidth="1.5" />
+                <path d="M55,130 L145,130 L150,136 L130,146 L70,146 L50,136 Z" fill="#02000d" opacity="0.6" />
+
+                {/* 3. มหาคริสตัลแกนกลางด้านใต้สะท้อนแสงหลุมดำ */}
+                <polygon points="100,188 82,152 118,152" fill="url(#crystalGrad)" stroke="#f43f5e" strokeWidth="1" />
+                <polygon points="100,188 92,152 108,152" fill="#fff" opacity="0.25" />
+
+                {/* 4. เสาโอเบลิสก์หินลอยตัวฝั่งซ้าย (Floating Left Monolith) */}
+                <g className="animate-character-float">
+                  <polygon points="45,65 52,115 38,115" fill="url(#monolithGrad)" stroke="#a855f7" strokeWidth="1.2" />
+                  <polygon points="45,52 38,65 52,65" fill="url(#spireGrad)" stroke="#d946ef" strokeWidth="1.2" />
+                  <line x1="45" y1="65" x2="45" y2="115" stroke="#ec4899" strokeWidth="0.8" opacity="0.5" />
+                </g>
+
+                {/* 5. เสาโอเบลิสก์หินลอยตัวฝั่งขวา (Floating Right Monolith) */}
+                <g className="animate-character-float" style={{ animationDelay: '1.5s' }}>
+                  <polygon points="155,65 162,115 148,115" fill="url(#monolithGrad)" stroke="#a855f7" strokeWidth="1.2" />
+                  <polygon points="155,52 148,65 162,65" fill="url(#spireGrad)" stroke="#d946ef" strokeWidth="1.2" />
+                  <line x1="155" y1="65" x2="155" y2="115" stroke="#ec4899" strokeWidth="0.8" opacity="0.5" />
+                </g>
+
+                {/* 6. หอคอยมหาปราสาททมิฬคู่กลางใจกลางเมือง */}
+                <rect x="76" y="65" width="16" height="65" fill="url(#towerGrad)" stroke="#c084fc" strokeWidth="1.2" />
+                <polygon points="84,28 72,65 96,65" fill="url(#spireGrad)" stroke="#6b21a8" strokeWidth="1.2" />
+                
+                <rect x="108" y="65" width="16" height="65" fill="url(#towerGrad)" stroke="#c084fc" strokeWidth="1.2" />
+                <polygon points="116,28 104,65 128,65" fill="url(#spireGrad)" stroke="#6b21a8" strokeWidth="1.2" />
+
+                {/* 7. ดวงตาพลังงานหลุมดำคอสมิกและพอร์ทัลเครื่องหมายคูณ (The Dark Eye Core Portal) */}
+                <g className="animate-pulse">
+                  {/* รังสีรอบดวงตา */}
+                  <circle cx="100" cy="85" r="22" stroke="url(#eyeRingGrad)" strokeWidth="1" strokeDasharray="3 3" />
+                  <circle cx="100" cy="85" r="16" fill="#02000d" stroke="#f43f5e" strokeWidth="1.5" />
+                  <circle cx="100" cy="85" r="10" fill="url(#portalGrad)" />
+                  {/* อักษรรูนไขว้กากบาทตรงดวงตาแกนกลาง */}
+                  <line x1="94" y1="79" x2="106" y2="91" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+                  <line x1="106" y1="79" x2="94" y2="91" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+                </g>
+
+                {/* อักษรรูนตัวคูณลึกลับลอยรอบๆ ยอดหอคอย */}
+                <text x="55" y="45" fill="#f59e0b" fontSize="11" fontWeight="bold" opacity="0.7" fontFamily="monospace" className="animate-pulse">×</text>
+                <text x="145" y="45" fill="#f59e0b" fontSize="11" fontWeight="bold" opacity="0.7" fontFamily="monospace" className="animate-pulse">÷</text>
+                <text x="100" y="20" fill="#a7f3d0" fontSize="10" fontWeight="bold" opacity="0.6" textAnchor="middle" fontFamily="monospace" className="animate-pulse">PRIME</text>
+
+                {/* ข้อมูลการเกลี่ยสีและไล่ระดับแสงเงาสำหรับปราสาทลึกลับ */}
+                <defs>
+                  <linearGradient id="castleBaseGrad" x1="35" y1="130" x2="165" y2="158">
+                    <stop offset="0%" stopColor="#090514" />
+                    <stop offset="50%" stopColor="#250938" />
+                    <stop offset="100%" stopColor="#05010a" />
+                  </linearGradient>
+                  <linearGradient id="towerGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#120524" />
+                    <stop offset="50%" stopColor="#2e1065" />
+                    <stop offset="100%" stopColor="#0f051d" />
+                  </linearGradient>
+                  <linearGradient id="monolithGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#31102f" />
+                    <stop offset="100%" stopColor="#120216" />
+                  </linearGradient>
+                  <linearGradient id="spireGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#f43f5e" />
+                    <stop offset="100%" stopColor="#701a75" />
+                  </linearGradient>
+                  <linearGradient id="crystalGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fb7185" />
+                    <stop offset="100%" stopColor="#db2777" />
+                  </linearGradient>
+                  <linearGradient id="portalGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#22d3ee" />
+                    <stop offset="100%" stopColor="#d946ef" />
+                  </linearGradient>
+                  <radialGradient id="nebulaGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#818cf8" />
+                    <stop offset="100%" stopColor="#000000" />
+                  </radialGradient>
+                  <linearGradient id="eyeRingGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#fb7185" />
+                    <stop offset="100%" stopColor="#38bdf8" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+          );
+        }
+
+        // --- APP MAIN COMPONENT ---
+        function App() {
+          // --- 1. STATES SYSTEM ---
+          const [videoBlobUrl, setVideoBlobUrl] = useState("");
+          const [videoPlayError, setVideoPlayError] = useState(false);
+
+          const [summonUnlocked, setSummonUnlocked] = useState(false);
+          const [screen, setScreen] = useState('intro-prologue'); 
+          const [gameMode, setGameMode] = useState(null);
+
+          // โหมด 1: แข่งกับเวลาแบบเดี่ยว
+          const [soloPlayerName, setSoloPlayerName] = useState('ผู้กล้าท้าเวลา');
+          const [soloDifficulty, setSoloDifficulty] = useState('easy'); 
+          const [soloTimerMode, setSoloTimerMode] = useState('timed'); 
+          const [soloTarget, setSoloTarget] = useState(0);
+          const [soloFactors, setSoloFactors] = useState([]);
+          const [soloSuccessCount, setSoloSuccessCount] = useState(0);
+          const [soloCurrentIndex, setSoloCurrentIndex] = useState(0); 
+          const [soloTimeLeft, setSoloTimeLeft] = useState(0);
+          const [soloActive, setSoloActive] = useState(false);
+          const [soloStatus, setSoloStatus] = useState('playing'); 
+          const [soloPool, setSoloPool] = useState([]);
+          const [soloCollectedCards, setSoloCollectedCards] = useState([]); // คลังเก็บแผ่นการ์ดสะสมของผู้เล่นเดี่ยว
+
+          // โมดอลแสดงแอนิเมชันสะสมการ์ดสำเร็จ
+          const [cardCollectAnim, setCardCollectAnim] = useState(null); 
+
+          // โหมด 2: แบตเทิ้ลหลายคน (2-4 คน)
+          const [battlePlayerCount, setBattlePlayerCount] = useState(2); 
+          const [battleDifficulty, setBattleDifficulty] = useState('easy'); // 'easy', 'medium', 'hard'
+          const [battlePlayers, setBattlePlayers] = useState([]); 
+          const [currentTurnIdx, setCurrentTurnIdx] = useState(0); 
+          const [battleRound, setBattleRound] = useState(1);
+          const [battleQuestion, setBattleQuestion] = useState(null);
+          const [battleTimeLeft, setBattleTimeLeft] = useState(15);
+          const [playerFactors, setPlayerFactors] = useState([]); 
+          const [battleLog, setBattleLog] = useState([]);
+          const [battleWinner, setBattleWinner] = useState(null);
+          const [battlePhase, setBattlePhase] = useState('playing'); 
+          const [battlePool, setBattlePool] = useState([]);
+          const [battleEarnedAttack, setBattleEarnedAttack] = useState(false);
+
+          // มิติการศึกษาคัมภีร์ฝึกฝน (Study Core)
+          const [studyStep, setStudyStep] = useState(1);
+
+          // โมดอลสรุปภารกิจกรณีผู้เล่นกดถอยกลับหน้าหลักขณะทำโปรเจกต์ค้าง
+          const [exitSummaryData, setExitSummaryData] = useState(null);
+
+          // ระบบเสียงและเพลง
+          const [soundEnabled, setSoundEnabled] = useState(true);
+          const [bgMusicPlaying, setBgMusicPlaying] = useState(false);
+
+          // AI States
+          const [aiLoading, setAiLoading] = useState(false);
+          const [aiResponse, setAiResponse] = useState("");
+          const [showAiModal, setShowAiModal] = useState(false);
+          const [aiModalTitle, setAiModalTitle] = useState("");
+          const [isIntroSpeaking, setIsIntroSpeaking] = useState(false);
+
+          // ตัวแปรฉากจำลองวิดีโออวกาศนำเสนอ ปรับปรุงตามสตอรี่บอร์ดทั้ง 9 ฉาก!
+          const [introScene, setIntroScene] = useState(1); // 1-9 ตามฉากสตอรี่บอร์ด
+
+          const audioCtxRef = useRef(null);
+          const bgMusicIntervalRef = useRef(null);
+          const stepIndexRef = useRef(0); // ติดตามสเตปการวนบีตเพลง
+          const videoRef = useRef(null); // อ้างอิงวิดีโอเพื่อความปลอดภัยในการเล่นเสียงกระตุ้น
+
+          // --- 2. FUNCTION DECLARATIONS (Hoisted perfectly, no duplicate names, no closure issues) ---
+
+          // ดึงไฟล์วิดีโอตรงจากพอร์ตในเครื่อง เพื่อแสดงแบบ HTML5 Video และรองรับ onEnded อัตโนมัติ
+          useEffect(() => {
+            fetch("วีดิโอเปิดตัว.mp4")
+              .then(res => {
+                if (!res.ok) throw new Error("ไฟล์ในเครื่องไม่มีอยู่จริง");
+                return res.blob();
+              })
+              .then(blob => {
+                const url = URL.createObjectURL(blob);
+                setVideoBlobUrl(url);
+                setVideoPlayError(false);
+              })
+              .catch(err => {
+                // หากไม่มีไฟล์ .mp4 ในเครื่อง ให้เตรียมใช้การดึงดาวน์โหลดตรงของ Google Drive หรือ YouTube
+                setVideoBlobUrl("https://drive.google.com/uc?export=download&id=1rxrcl1TOz7gP3Pn5nPyYkOmW-LbfPrel");
+              });
+          }, []);
+
+          // ป้องกันการเล่นเพลงแบล็กกราวเบื้องหลังซ้ำซ้อนขณะวิดีโอกำลังเล่น
+          // เสียงดนตรีแฮร์รี่ พอตเตอร์ จะเริ่มเล่นเฉพาะตอนที่ก้าวเข้าสู่หน้าล็อบบี้แท่นเกมหลัก (screen === 'landing')
+          useEffect(() => {
+            if (screen === 'landing' && summonUnlocked && soundEnabled && !bgMusicPlaying) {
+              setBgMusicPlaying(true);
+              startLandingMusic();
+            }
+          }, [screen, summonUnlocked, soundEnabled, bgMusicPlaying]);
+
+          // จุดที่ 3: ระบบตรวจจับข้อความเข้าจาก YouTube Iframe เพื่อสั่งข้ามหน้าจออัตโนมัติเมื่อวิดีโอ YouTube เล่นจบลง
+          useEffect(() => {
+            const handleYoutubeMessage = (event) => {
+              try {
+                if (event.origin !== "https://www.youtube.com" && event.origin !== "https://www.youtube-nocookie.com") return;
+                
+                const data = JSON.parse(event.data);
+                if (data.event === "infoDelivery" && data.info && data.info.playerState === 0) {
+                  setScreen('landing');
+                }
+              } catch (err) {
+                // ละเว้นความผิดพลาดกรณีรูปแบบข้อมูลภายนอกไม่ตรงกัน
+              }
+            };
+
+            window.addEventListener("message", handleYoutubeMessage);
+            return () => window.removeEventListener("message", handleYoutubeMessage);
+          }, []);
+
+          // ฟังก์ชันควบคุมพฤติกรรมปฏิสัมพันธ์แรกเริ่มกอบกู้เสียง (User Gesture Check)
+          function handleUserInteractionMusicCheck() {
+            if (screen === 'landing' && !bgMusicPlaying && soundEnabled) {
+              setBgMusicPlaying(true);
+              startLandingMusic();
+            }
+          }
+
+          // ฟังก์ชันให้คำแนะนำใบ้ตัวเลขเฉพาะจาก AI (กู้คืนแก้ไข ReferenceError สำเร็จ)
+          function handleAiSoloHint() {
+            playSound('click'); 
+            setAiModalTitle("✨ คาถาชี้แนะจากภูตแห่งตัวเลขเฉพาะ"); 
+            setShowAiModal(true);
+            const sys = "คุณคือภูตคณิตศาสตร์ดวงดาว ให้คำแนะนำสั้นกระชับแบบอัศวินแฟนตาซีไทย บอกใบ้ตัวเลขเฉพาะที่ควรใช้ ห้ามบอกคำตอบตรงๆ ไม่เกิน 80 คำ";
+            const usr = `ผู้กล้าชื่อ ${soloPlayerName} กำลังแยกตัวประกอบของเลข ${soloTarget}. ตอนนี้ใส่ไปแล้วคือ [${soloFactors.join(', ')}].`;
+            callGeminiLLM(usr, sys);
+          }
+
+          function speakRobotStory() {
+            if (!soundEnabled || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const txt = `ยินดีต้อนรับสู่ เดอะ ลоสท์ แฟกเตอร์ พลิกวิกฤตอาณาจักรที่สาบสูญ. อาณาจักร นู เม รา ลา เคยเป็นดินแดนที่รุ่งเรืองที่สุดในมิติแห่งตัวเลข ทุกสิ่งทุกอย่างในอาณาจักรถูกสร้างขึ้นด้วย รหัสตัวเลข ที่สมบูรณ์แบบ. จอมวายร้ายนามว่า เดอะ ดิ ไว เดอร์ ได้สาปให้อาณาจักรแตกสลาย พลังงานแห่งตัวเลขถูกแยกออกจากกันจนเหลือเพียงเศษเสี้ยว ตัวประกอบที่กระจัดกระจาย ทำให้เมืองทั้งเมืองล่มสลายและถูกปกคลุมด้วยความมืดมิด. ภารกิจของผู้เล่น นักเรียนทุกคนจะได้รับบทเป็น ผู้กอบกู้อาณาจักร แฟกเตอร์ อาร์คิเทกต์ ที่ต้องรวบรวม  เศษเสี้ยวของตัวเลข โดยการแยกตัวประกอบ เพื่อซ่อมแซมโครงสร้างอาณาจักรให้กลับมาสมบูรณ์อีกครั้ง!`;
+            const ut = new SpeechSynthesisUtterance(txt); ut.lang = 'th-TH'; ut.rate = 1.0;
+            ut.onstart = () => setIsIntroSpeaking(true); ut.onend = () => setIsIntroSpeaking(false);
+            window.speechSynthesis.speak(ut);
+          }
+
+          // คืนสิทธิ์การฟังของตำนานโบราณ
+          function stopRobotStory() {
+            if ('speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+              setIsIntroSpeaking(false);
+            }
+          }
+
+          function playExplosionSfx() {
+            if (!soundEnabled) return;
+            try {
+              if (!audioCtxRef.current) {
+                audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+              }
+              const ctx = audioCtxRef.current;
+              if (ctx.state === 'suspended') ctx.resume();
+              
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.connect(gain); gain.connect(ctx.destination);
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(140, ctx.currentTime);
+              osc.frequency.exponentialRampToValueAtTime(10, ctx.currentTime + 1.5);
+              gain.gain.setValueAtTime(0.4, ctx.currentTime);
+              gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.5);
+              osc.start(); osc.stop(ctx.currentTime + 1.5);
+
+              const laserOsc = ctx.createOscillator();
+              const laserGain = ctx.createGain();
+              laserOsc.connect(laserGain); laserGain.connect(ctx.destination);
+              laserOsc.type = 'sawtooth';
+              laserOsc.frequency.setValueAtTime(1200, ctx.currentTime);
+              laserOsc.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + 0.6);
+              laserGain.gain.setValueAtTime(0.18, ctx.currentTime);
+              laserGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+              laserOsc.start(); laserOsc.stop(ctx.currentTime + 0.6);
+
+              const clashOsc = ctx.createOscillator();
+              const clashGain = ctx.createGain();
+              clashOsc.connect(clashGain); clashGain.connect(ctx.destination);
+              clashOsc.type = 'triangle';
+              clashOsc.frequency.setValueAtTime(300, ctx.currentTime);
+              clashOsc.frequency.setValueAtTime(450, ctx.currentTime + 0.05);
+              clashGain.gain.setValueAtTime(0.15, ctx.currentTime);
+              clashGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+              clashOsc.start(); clashOsc.stop(ctx.currentTime + 0.5);
+            } catch(e){}
+          }
+
+          function startLandingMusic() {
+            stopBackgroundAmbient();
+            try {
+              if (!audioCtxRef.current) {
+                audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+              }
+              const ctx = audioCtxRef.current;
+              if (ctx.state === 'suspended') ctx.resume();
+
+              const playMysteryBells = () => {
+                const notes = [329.63, 440.00, 523.25, 493.88, 440.00, 659.25, 587.33, 493.88]; 
+                const now = ctx.currentTime;
+                
+                notes.forEach((f, index) => {
+                  const osc = ctx.createOscillator();
+                  const gain = ctx.createGain();
+                  osc.connect(gain); gain.connect(ctx.destination);
+                  
+                  osc.type = index % 2 === 0 ? 'sine' : 'triangle';
+                  osc.frequency.setValueAtTime(f, now + index * 0.48);
+                  
+                  gain.gain.setValueAtTime(0, now + index * 0.48);
+                  gain.gain.linearRampToValueAtTime(0.065, now + index * 0.48 + 0.05); 
+                  gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.48 + 0.85);
+                  
+                  osc.start(now + index * 0.48);
+                  osc.stop(now + index * 0.48 + 0.9);
+                });
+              };
+
+              playMysteryBells();
+              bgMusicIntervalRef.current = setInterval(playMysteryBells, 4200);
+            } catch (e) {}
+          }
+
+          function startBackgroundAmbient() {
+            stopBackgroundAmbient();
+            try {
+              if (!audioCtxRef.current) {
+                audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+              }
+              const ctx = audioCtxRef.current;
+              if (ctx.state === 'suspended') ctx.resume();
+              
+              const playKick = (time) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.frequency.setValueAtTime(140, time);
+                osc.frequency.exponentialRampToValueAtTime(0.01, time + 0.12);
+                gain.gain.setValueAtTime(0.28, time); 
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.12);
+                osc.start(time); osc.stop(time + 0.12);
+              };
+
+              const playHat = (time, isSnare) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(isSnare ? 1000 : 8000, time);
+                gain.gain.setValueAtTime(isSnare ? 0.07 : 0.035, time); 
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+                osc.start(time); osc.stop(time + 0.06);
+              };
+
+              const playArpNote = (freq, time) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.type = 'square'; 
+                osc.frequency.setValueAtTime(freq, time);
+                osc.frequency.exponentialRampToValueAtTime(freq * 0.8, time + 0.1);
+                gain.gain.setValueAtTime(0.022, time); 
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+                osc.start(time); osc.stop(time + 0.11);
+              };
+
+              const playSequencerStep = () => {
+                const now = ctx.currentTime;
+                const step = stepIndexRef.current;
+
+                const melodyPattern = [
+                  392.00, 466.16, 587.33, 783.99, // Gm
+                  523.25, 622.25, 783.99, 1046.50, // Cm
+                  440.00, 523.25, 659.25, 880.00, // Am
+                  466.16, 587.33, 783.99, 932.33 // Bb
+                ];
+
+                if (step === 0 || step === 2 || step === 4 || step === 8 || step === 10 || step === 12) {
+                  playKick(now);
+                }
+
+                if (step === 4 || step === 12) {
+                  playHat(now, true);
+                } else if (step % 2 === 0) {
+                  playHat(now, false);
+                }
+
+                playArpNote(melodyPattern[step], now);
+                stepIndexRef.current = (step + 1) % 16;
+              };
+              bgMusicIntervalRef.current = setInterval(playSequencerStep, 100); 
+            } catch (e) {}
+          }
+
+          function stopBackgroundAmbient() {
+            if (bgMusicIntervalRef.current) {
+              clearInterval(bgMusicIntervalRef.current);
+              bgMusicIntervalRef.current = null;
+            }
+          }
+
+          function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+              if (!audioCtxRef.current) {
+                audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+              }
+              const ctx = audioCtxRef.current;
+              if (ctx.state === 'suspended') {
+                ctx.resume();
+              }
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.connect(gain); gain.connect(ctx.destination);
+
+              if (type === 'click') {
+                osc.frequency.setValueAtTime(400, ctx.currentTime);
+                gain.gain.setValueAtTime(0.25, ctx.currentTime); 
+                osc.start(); osc.stop(ctx.currentTime + 0.08);
+              } else if (type === 'drop') {
+                osc.frequency.setValueAtTime(300, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.35, ctx.currentTime); 
+                osc.start(); osc.stop(ctx.currentTime + 0.15);
+              } else if (type === 'correct') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523, ctx.currentTime);
+                osc.frequency.setValueAtTime(659, ctx.currentTime + 0.08);
+                osc.frequency.setValueAtTime(784, ctx.currentTime + 0.16);
+                gain.gain.setValueAtTime(0.45, ctx.currentTime);
+                osc.start(); osc.stop(ctx.currentTime + 0.3);
+              } else if (type === 'wrong') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(180, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + 0.35);
+                gain.gain.setValueAtTime(0.55, ctx.currentTime);
+                osc.start(); osc.stop(ctx.currentTime + 0.35);
+              } else if (type === 'hit') {
+                osc.type = 'square'; osc.frequency.setValueAtTime(100, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(20, ctx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.6, ctx.currentTime);
+                osc.start(); osc.stop(ctx.currentTime + 0.25);
+              }
+            } catch (e) {}
+          }
+
+          function resetEntireGame() {
+            playSound('click');
+            stopRobotStory();
+            setScreen('landing');
+            setGameMode(null);
+            setSoloFactors([]);
+            setPlayerFactors([]);
+            setBattleWinner(null);
+            setSoloActive(false);
+          }
+
+          function handleBackToMain() {
+            playSound('click');
+            if (screen === 'adventure' && soloActive) {
+              setExitSummaryData({
+                mode: 'adventure',
+                playerName: soloPlayerName,
+                successCount: soloSuccessCount,
+                text: `สะสมแผ่นการ์ดอาณาจักรได้ ${soloSuccessCount} ดินแดน`
+              });
+            } else if (screen === 'battle' && battlePhase !== 'game-over') {
+              setExitSummaryData({
+                mode: 'battle',
+                playerName: battlePlayers[0]?.name || 'คุณ',
+                successCount: battleRound,
+                text: `ยืนหยัดประลองผ่านศึกไปทั้งสิ้น ${battleRound} รอบสงคราม`
+              });
+            } else {
+              resetEntireGame();
+            }
+          }
+
+          function setupBattleArena() {
+            playSound('click');
+            setGameMode('battle'); 
+            const defaultPlayers = Array.from({ length: battlePlayerCount }, (_, i) => {
+              const classKeys = Object.keys(CLASSES);
+              const selectedClassKey = classKeys[i % classKeys.length];
+              return {
+                id: i + 1,
+                name: `ผู้เล่นที่ ${i + 1}`,
+                isBot: false,
+                hp: 10,
+                maxHp: 10,
+                class: selectedClassKey,
+                avatar: CLASSES[selectedClassKey].icon,
+                collected: [] 
+              };
+            });
+            setBattlePlayers(defaultPlayers);
+            setScreen('setup-battle');
+          }
+
+          function launchBattleMode() {
+            playSound('click'); setCurrentTurnIdx(0); setBattleRound(1); setBattleWinner(null);
+            setBattleLog([`💥 สมรภูมิรอยแยกเริ่มขึ้นแล้ว! สิทธิ์แรกของท่าน ${battlePlayers[0].name}`]);
+            
+            const preset = LEVEL_PRESETS[battleDifficulty];
+            let targetsPool = [...preset.targets];
+            targetsPool.sort(() => Math.random() - 0.5);
+
+            const firstTarget = targetsPool.pop();
+            setBattlePool(targetsPool);
+            setBattleQuestion({ target: firstTarget });
+            setBattleTimeLeft(15);
+            setPlayerFactors([]);
+            setBattleEarnedAttack(false);
+            setBattlePhase('playing');
+
+            setScreen('battle');
+          }
+
+          function setupBattleRound(playersList, turnIdx) {
+            const preset = LEVEL_PRESETS[battleDifficulty];
+            let currentPool = [...battlePool];
+            
+            if (currentPool.length === 0) {
+              currentPool = [...preset.targets];
+              currentPool.sort(() => Math.random() - 0.5);
+            }
+
+            const nextTarget = currentPool.pop();
+            setBattlePool(currentPool);
+            setBattleQuestion({ target: nextTarget });
+            setBattleTimeLeft(15);
+            setPlayerFactors([]);
+            setBattleEarnedAttack(false);
+            setBattlePhase('playing');
+          }
+
+          function startSoloGame() {
+            playSound('click');
+            const preset = LEVEL_PRESETS[soloDifficulty];
+            
+            let targetsPool = [...preset.targets];
+            targetsPool.sort(() => Math.random() - 0.5);
+            
+            const firstTarget = targetsPool.pop();
+
+            setSoloFactors([]); 
+            
+            setSoloPool(targetsPool);
+            setSoloCurrentIndex(0);
+            setSoloTarget(firstTarget);
+            setSoloSuccessCount(0);
+            setSoloTimeLeft(soloTimerMode === 'practice' ? 9999 : preset.time);
+            setSoloStatus('playing');
+            setSoloActive(true);
+            setScreen('adventure'); 
+          }
+
+          function addSoloFactor(prime) {
+            playSound('drop'); 
+            const updated = [...soloFactors, prime];
+            const prod = updated.reduce((a, c) => a * c, 1);
+            setSoloFactors(updated);
+
+            if (prod === soloTarget) {
+              playSound('correct'); 
+              
+              setSoloCollectedCards(prev => [...prev, soloTarget]);
+
+              setCardCollectAnim({ target: soloTarget, index: soloSuccessCount + 1 });
+
+              setSoloSuccessCount(p => p + 1);
+              setSoloCurrentIndex(p => p + 1);
+
+              const preset = LEVEL_PRESETS[soloDifficulty];
+              let currentPool = [...soloPool];
+              if (currentPool.length === 0) {
+                currentPool = [...preset.targets].sort(() => Math.random() - 0.5);
+              }
+              const nextTarget = currentPool.pop();
+              setSoloPool(currentPool);
+              setSoloTarget(nextTarget);
+              setSoloFactors([]);
+            } else if (prod > soloTarget) {
+              playSound('wrong');
+            }
+          }
+
+          const removeSoloFactor = (index) => {
+            playSound('click');
+            const updated = [...soloFactors];
+            updated.splice(index, 1);
+            setSoloFactors(updated);
+          };
+
+          // ปริศนาตัวเลขในสมรภูมิ
+          function addBattleFactor(prime) {
+            playSound('drop'); 
+            const updated = [...playerFactors, prime];
+            setPlayerFactors(updated);
+          }
+
+          const removeBattleFactor = (index) => {
+            playSound('click');
+            const updated = [...playerFactors];
+            updated.splice(index, 1);
+            setPlayerFactors(updated);
+          };
+
+          function handleBattleRoundEnd(success) {
+            if (!success) {
+              playSound('wrong');
+              const selfPenalty = 1; 
+              const logs = []; 
+
+              const nextPlayers = battlePlayers.map((p, idx) => {
+                if (idx === currentTurnIdx) {
+                  const finalHP = Math.max(0, p.hp - selfPenalty);
+                  logs.push(`💥 ${p.name} แยกตัวประกอบพลาดหรือไม่ทันเวลา! สูญเสียพลังชีวิต ${selfPenalty} HP`);
+                  return { ...p, hp: finalHP };
+                }
+                return p;
+              });
+
+              setBattleLog(prev => [...logs, ...prev]);
+              setBattlePlayers(nextPlayers);
+
+              const alive = nextPlayers.filter(p => p.hp > 0);
+              if (alive.length <= 1) {
+                determineWinner(nextPlayers);
+                return;
+              }
+            }
+
+            setBattlePhase('round-end');
+          }
+
+          function executeAttackOnPlayer(tid) {
+            playSound('hit');
+            const activePlayer = battlePlayers[currentTurnIdx];
+            const baseDamage = 2; 
+            const logs = [];
+
+            const nextPlayers = battlePlayers.map(p => {
+              if (p.id === tid) {
+                const finalHP = Math.max(0, p.hp - baseDamage);
+                logs.push(`⚔️ ${activePlayer.name} ยิงระเบิดตัวคูณฟาดใส่ ${p.name} ดาเมจ -2 HP!`);
+                return { ...p, hp: finalHP };
+              }
+              return p;
+            });
+
+            setBattleLog(prev => [...logs, ...prev]);
+            setBattlePlayers(nextPlayers);
+            setBattleEarnedAttack(false);
+
+            const alive = nextPlayers.filter(p => p.hp > 0);
+            if (alive.length <= 1) {
+              determineWinner(nextPlayers);
+            } else {
+              setBattlePhase('round-end');
+            }
+          }
+
+          function proceedToNextTurn() {
+            let nxt = (currentTurnIdx + 1) % battlePlayers.length;
+            while (battlePlayers[nxt].hp <= 0) { nxt = (nxt + 1) % battlePlayers.length; }
+            setCurrentTurnIdx(nxt); setBattleRound(p => p + 1);
+            let cp = [...battlePool]; if (cp.length === 0) cp = [...LEVEL_PRESETS[soloDifficulty].targets].sort(() => Math.random() - 0.5);
+            const nxtT = cp.pop(); setBattlePool(cp); setBattleQuestion({ target: nxtT });
+            setBattleTimeLeft(15); setPlayerFactors([]); setBattlePhase('playing');
+          }
+
+          function determineWinner(list) {
+            const alive = list.filter(p => p.hp > 0);
+            setBattleWinner(alive.length === 1 ? alive[0] : { name: 'ไม่มีผู้เหลือรอดพ้น' });
+            setBattlePhase('game-over');
+          }
+
+          async function callGeminiLLM(userPrompt, systemInstruction) {
+            setAiLoading(true); setAiResponse("");
+            const targetUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+              contents: [{ parts: [{ text: userPrompt }] }],
+              systemInstruction: { parts: [{ text: systemInstruction }] }
+            };
+            try {
+              const res = await fetch(targetUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+              if (res.ok) {
+                const data = await res.json();
+                setAiResponse(data.candidates?.[0]?.content?.parts?.[0]?.text || "ดวงดาวมืดมนเงียบสงัด... สัญญาณขาดหาย");
+              } else { setAiResponse("ไม่สามารถเปิดวิหารเวทได้เนื่องจากรหัสคีย์ API ว่างเปล่า โปรดสลักคีย์เวทมนตร์ในตัวโค้ดก่อนใช้งาน!"); }
+            } catch (err) { setAiResponse("ระบบตรวจพบพายุสนามแม่เหล็กอวกาศรบกวน โปรดลองใหม่อีกครั้ง"); }
+            setAiLoading(false);
+          }
+
+          function handleAiBattleStrategy() {
+            playSound('click'); 
+            setAiModalTitle("✨ คัมภีร์วิเคราะห์แผนสมรภูมิเพื่อกอบกู้"); 
+            setShowAiModal(true);
+            const sys = "คุณคือภูตวิเคราะห์รอยแยกสงคราม แนะนำสั้นๆ เป็นภาษาแฟนตาซีไทยว่าผู้เล่นเทิร์นนี้ควรเลือกโจมตีคนไหนถึงจะคุ้มค่าที่สุด";
+            const usr = `ผู้เล่นปัจจุบันคือ ${battlePlayers[currentTurnIdx]?.name}, โจทย์คือเลข ${battleQuestion?.target}. ข้อมูลเลือดผู้เล่นอื่น: ` + battlePlayers.map(p=>`${p.name} เลือด ${p.hp}HP`).join(', ');
+            callGeminiLLM(usr, sys);
+          }
+
+          function handleHumanAttackClick() {
+            playSound('click');
+            const activePlayer = battlePlayers[currentTurnIdx];
+            const prod = playerFactors.reduce((a, c) => a * c, 1);
+
+            if (prod === battleQuestion?.target) {
+              playSound('correct');
+              
+              setCardCollectAnim({ target: battleQuestion.target, playerIdx: currentTurnIdx });
+
+              const updatedPlayers = battlePlayers.map((p, idx) => {
+                if (idx === currentTurnIdx) {
+                  return { ...p, collected: [...(p.collected || []), battleQuestion.target] };
+                }
+                return p;
+              });
+              setBattlePlayers(updatedPlayers);
+
+              setBattleEarnedAttack(true);
+              setBattlePhase('target-selection');
+              setBattleLog(prev => [`🔮 ${activePlayer.name} แยกตัวประกอบถูกต้องและกู้การ์ดสำเร็จ! เลือกเป้าหมายสาดดาเมจทางซ้าย`, ...prev]);
+            } else {
+              playSound('wrong');
+              const updatedPlayers = battlePlayers.map((p, idx) => {
+                if (idx === currentTurnIdx) {
+                  return { ...p, hp: Math.max(0, p.hp - 1) };
+                }
+                return p;
+              });
+              setBattlePlayers(updatedPlayers);
+              setBattleLog(prev => [`💥 ${activePlayer.name} คำนวณรหัสผลคูณคลาดเคลื่อน! พลังย้อนกลับระเบิดใส่ตัวเอง -1 HP!`, ...prev]);
+              
+              const alive = updatedPlayers.filter(p => p.hp > 0);
+              if (alive.length <= 1) {
+                determineWinner(updatedPlayers);
+                return;
+              }
+              setBattlePhase('round-end');
+            }
+          }
+
+          function handleSummonUnlock() {
+            playSound('click');
+            setSummonUnlocked(true);
+          }
+
+          useEffect(() => {
+            if (!summonUnlocked || screen !== 'intro-prologue') return;
+            
+            const t1 = setTimeout(() => {
+              setIntroScene(2);
+              playSound('click');
+            }, 4000);
+
+            const t2 = setTimeout(() => {
+              setIntroScene(3);
+              playExplosionSfx(); 
+            }, 8000);
+
+            const t3 = setTimeout(() => {
+              setIntroScene(4);
+              playSound('wrong');
+            }, 12000);
+
+            const t4 = setTimeout(() => {
+              setIntroScene(5);
+              playSound('correct');
+            }, 16000);
+
+            const t5 = setTimeout(() => {
+              setIntroScene(6);
+              playSound('click');
+            }, 20000);
+
+            return () => {
+              clearTimeout(t1);
+              clearTimeout(t2);
+              clearTimeout(t3);
+              clearTimeout(t4);
+              clearTimeout(t5);
+            };
+          }, [screen, summonUnlocked]);
+
+          useEffect(() => {
+            if (!soloActive || soloStatus !== 'playing' || soloTimerMode === 'practice' || cardCollectAnim) return;
+            
+            const timerId = setInterval(() => {
+              setSoloTimeLeft(prev => {
+                if (prev <= 1) {
+                  setSoloStatus('timeout');
+                  setSoloActive(false);
+                  playSound('wrong');
+                  clearInterval(timerId);
+                  return 0;
+                }
+                return prev - 1;
+              });
+            }, 1000);
+
+            return () => clearInterval(timerId);
+          }, [soloActive, soloStatus, soloTimerMode, cardCollectAnim]);
+
+          useEffect(() => {
+            if (screen !== 'battle' || battlePhase !== 'playing' || aiLoading || cardCollectAnim) return;
+            
+            const timerId = setInterval(() => {
+              setBattleTimeLeft(prev => {
+                if (prev <= 1) {
+                  handleBattleRoundEnd(false);
+                  clearInterval(timerId);
+                  return 0;
+                }
+                return prev - 1;
+              });
+            }, 1000);
+
+            return () => clearInterval(timerId);
+          }, [screen, battlePhase, aiLoading, cardCollectAnim, currentTurnIdx]);
+
+          // หากผู้เล่นยังไม่ได้กดปุ่มอัญเชิญดวงตราครั้งแรก จะฉายหน้าปลดบล็อกเสียงขึ้นมาก่อน
+          if (!summonUnlocked) {
+            return (
+              <div className="min-h-screen bg-[#05010a] flex flex-col items-center justify-center p-6 text-center space-y-6 select-none relative overflow-hidden">
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(139,92,246,0.1),transparent_70%)] animate-pulse"></div>
+                
+                <div className="space-y-3 relative z-10 max-w-md">
+                  <div className="w-24 h-24 bg-gradient-to-tr from-purple-600 via-fuchsia-600 to-amber-500 rounded-full flex items-center justify-center mx-auto border-2 border-purple-500 shadow-2xl animate-bounce">
+                    <CustomIcon name="globe" className="w-12 h-12 text-white" />
+                  </div>
+                  
+                  <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-200 via-fuchsia-400 to-amber-300 uppercase tracking-widest drop-shadow-[0_0_15px_rgba(168,85,247,0.4)]" style={{ fontFamily: 'Georgia, serif' }}>
+                     THE LOST FACTOR
+                  </h1>
+                  <p className="text-xs text-slate-100 font-extrabold uppercase tracking-[0.2em] bg-purple-950/40 py-1.5 px-3 rounded-xl border border-purple-500/20">
+                    อัญเชิญรหัสแกนโบราณสมานดวงดาว
+                  </p>
+                </div>
+
+                <button 
+                  onClick={handleSummonUnlock}
+                  className="px-10 py-5 bg-gradient-to-r from-purple-600 via-fuchsia-600 to-amber-500 text-slate-950 font-black text-sm rounded-2xl shadow-2xl relative z-10 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 border border-yellow-300/30"
+                >
+                  <CustomIcon name="play" className="w-4 h-4 fill-slate-950 text-slate-950" />
+                  <span className="text-slate-950 font-bold">เริ่มประสานสัมผัสแกนดวงดาว</span>
+                </button>
+              </div>
+            );
+          }
+
+          return (
+            <div className="w-full flex flex-col justify-between min-h-screen bg-[#05010a]" onMouseDown={handleUserInteractionMusicCheck}>
+              
+              {/* HEADER */}
+              <header className="bg-slate-950/90 border-b border-purple-950/50 px-6 py-4 flex items-center justify-between sticky top-0 z-50">
+                <div className="flex items-center gap-3 cursor-pointer" onClick={() => { handleUserInteractionMusicCheck(); resetEntireGame(); }}>
+                  <div className="bg-gradient-to-tr from-purple-600 via-pink-600 to-amber-500 p-2 rounded-xl text-slate-950 font-bold">
+                    <CustomIcon name="globe" className="w-5 h-5 animate-pulse" />
+                  </div>
+                  <div>
+                    <h1 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-amber-300 tracking-wider">THE LOST FACTOR</h1>
+                    <p className="text-[10px] text-fuchsia-400 font-bold uppercase tracking-widest">พลิกวิกฤตอาณาจักรที่สาบสูญ</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playSound('click');
+                      const nextState = !bgMusicPlaying;
+                      setBgMusicPlaying(nextState);
+                      if (nextState) {
+                        if (screen === 'adventure' || screen === 'battle') {
+                          startBackgroundAmbient();
+                        } else {
+                          startLandingMusic();
+                        }
+                      } else {
+                        stopBackgroundAmbient();
+                      }
+                    }} 
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 ${bgMusicPlaying && soundEnabled ? 'bg-amber-500/10 border-amber-500/40 text-amber-300' : 'bg-slate-900 border-purple-900 text-purple-400'}`}
+                  >
+                    <CustomIcon name="music" className="w-3.5 h-3.5" />
+                    <span className="prevent-split">{bgMusicPlaying && soundEnabled ? "ปิดเพลงแบล็กกราว" : "เปิดเพลงแบล็กกราว"}</span>
+                  </button>
+
+                  {screen !== 'landing' && screen !== 'intro-prologue' && (
+                    <button onClick={(e) => { e.stopPropagation(); handleUserInteractionMusicCheck(); handleBackToMain(); }} className="px-3 py-1.5 bg-rose-950/40 border border-rose-900 text-rose-300 rounded-lg text-xs font-bold flex items-center gap-1">
+                      <CustomIcon name="home" className="w-3.5 h-3.5" />
+                      <span className="prevent-split">กลับหน้าหลัก</span>
+                    </button>
+                  )}
+
+                  <button 
+                    onClick={(e) => { 
+                      e.stopPropagation();
+                      playSound('click'); 
+                      const current = soundEnabled;
+                      setSoundEnabled(!current); 
+                      if (current) {
+                        stopRobotStory();
+                        stopBackgroundAmbient();
+                        setBgMusicPlaying(false);
+                      } else {
+                        setBgMusicPlaying(true);
+                        startLandingMusic();
+                      }
+                    }} 
+                    className="p-2.5 rounded-xl border border-purple-900 bg-purple-950/40 text-purple-400"
+                  >
+                    <CustomIcon name={soundEnabled ? "volume-2" : "volume-x"} />
+                  </button>
+                </div>
+              </header>
+
+              {/* MAIN CONTROLLER */}
+              <main className="flex-grow flex items-center justify-center p-4 bg-[#05010a]">
+                
+                {screen === 'intro-prologue' && (
+                  <div className="max-w-4xl w-full bg-slate-950/95 border-2 border-purple-500/30 rounded-3xl p-4 sm:p-6 shadow-2xl relative overflow-hidden flex flex-col items-center justify-center min-h-[34rem]">
+                    
+                    <button 
+                      onClick={() => { playSound('click'); setScreen('landing'); }}
+                      className="absolute top-4 right-4 z-30 px-4 py-2 bg-purple-500/20 hover:bg-purple-500/40 border border-purple-500/50 rounded-xl text-xs font-black text-purple-200 flex items-center gap-1.5 transition-all shadow-lg"
+                    >
+                      <CustomIcon name="skip" className="w-4 h-4 text-purple-300" />
+                      <span>ข้ามเนื้อเรื่องเปิดตัว</span>
+                    </button>
+
+                    {/* ระบบฉายภาพยนตร์สตรีมมิ่งตรงผ่าน Google Drive Preview Player ที่มีความเสถียรสูงสุด จบแล้วเข้าเกมโดยอัตโนมัติ */}
+                    <div className="w-full max-w-3xl aspect-video rounded-2xl border-4 border-purple-950 shadow-2xl relative overflow-hidden bg-black flex items-center justify-center">
+                      {videoBlobUrl && !videoPlayError ? (
+                        <video 
+                          ref={videoRef}
+                          className="w-full h-full object-contain"
+                          src={videoBlobUrl}
+                          controls
+                          autoPlay
+                          onError={() => {
+                            setVideoPlayError(true);
+                          }}
+                          onEnded={() => {
+                            setScreen('landing');
+                          }}
+                        >
+                          อาณาจักรไม่รองรับการฉายไฟล์วิดีโอนี้
+                        </video>
+                      ) : (
+                        /* ช่องทางสำรอง: เล่นวิดีโอเปิดตัวสินค้าเดียวกันผ่าน Google Drive Embed Player */
+                        <iframe 
+                          src="https://drive.google.com/file/d/1rxrcl1TOz7gP3Pn5nPyYkOmW-LbfPrel/preview?autoplay=1" 
+                          title="Google Drive Video Player" 
+                          className="w-full h-full border-0 absolute inset-0"
+                          frameBorder="0" 
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                          allowFullScreen>
+                        </iframe>
+                      )}
+                    </div>
+
+                    <p className="text-center text-[10px] text-purple-400 font-bold uppercase tracking-widest mt-3 animate-pulse">
+                      🔊 กรุณาเปิดหรือเพิ่มเสียงในเครื่องเล่นวิดีโอด้านบนเพื่อรับฟังเสียงตำนาน
+                    </p>
+                  </div>
+                )}
+
+                {/* 1. LANDING */}
+                {screen === 'landing' && (
+                  <div className="max-w-6xl w-full grid md:grid-cols-12 gap-8 items-center py-6 animate-in fade-in duration-700">
+                    <div className="md:col-span-7 flex flex-col justify-center space-y-6 text-center md:text-left">
+                      
+                      <div className="inline-flex self-center md:self-start items-center gap-2 bg-gradient-to-r from-purple-950/80 to-slate-950 px-4 py-2 rounded-full text-xs font-bold text-purple-300 border border-purple-500/30 shadow-md">
+                        <CustomIcon name="sparkles" className="w-4 h-4 text-fuchsia-400 animate-pulse" /> 
+                        <span className="tracking-widest">COGNITIVE MATHEMATICS WORLD CHRONICLES</span>
+                      </div>
+                      
+                      <div className="space-y-2 relative">
+                        <div className="absolute -top-6 left-1/2 md:left-0 transform -translate-x-1/2 md:translate-x-0 bg-amber-500/20 text-amber-300 text-[9px] font-black uppercase px-2.5 py-1 rounded-md tracking-[0.25em] border border-amber-500/30">
+                          THE LOST FACTOR SAGA
+                        </div>
+                        <h2 className="text-5xl sm:text-6xl lg:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-purple-100 via-amber-400 to-purple-600 leading-none tracking-tight drop-shadow-[0_0_35px_rgba(245,158,11,0.5)]" style={{ fontFamily: 'Georgia, serif' }}>
+                          THE LOST FACTOR
+                        </h2>
+                        <h3 className="text-2xl sm:text-3xl font-extrabold tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-fuchsia-400 to-cyan-200 block drop-shadow-[0_0_15px_rgba(168,85,247,0.4)] pt-1">
+                          พลิกวิกฤตอาณาจักรที่สาบสูญ
+                        </h3>
+                      </div>
+
+                      <div className="bg-gradient-to-b from-purple-950/30 to-slate-950/90 border-2 border-purple-900/50 rounded-2xl p-5 text-left text-xs sm:text-sm space-y-3 shadow-2xl relative overflow-hidden backdrop-blur-md">
+                        <div className="absolute top-0 right-0 p-3 opacity-5">
+                          <CustomIcon name="map" className="w-20 h-20 text-purple-500" />
+                        </div>
+                        <h4 className="font-extrabold text-amber-300 text-sm flex items-center gap-2 tracking-wide">
+                          <CustomIcon name="map" className="w-4 h-4 text-amber-400" /> 
+                          <span>📜 บันทึกรอยแยกแห่ง "อาณาจักรนูเมราลา" (Numeral Chronicles)</span>
+                        </h4>
+                        <p className="text-purple-200/90 leading-relaxed text-xs">
+                          เคยเป็นมิติตัวเลขที่รุ่งเรืองที่สุด ทว่าถูกจอมทำลายล้าง <strong className="text-red-400">The Divider</strong> แยกรหัสแกนดวงดาวแตกสลายกระจัดกระจายออกไปเป็นเศษตัวคูณเฉพาะ! นักเรียนทุกคนจะสวมบทบาทเป็น <strong className="text-cyan-300">"Factor Architect"</strong> เพื่อสืบเสาะคัดเก็บรวบรวมตัวประกอบมาประสานกอบกู้เมืองให้สว่างไสวอีกครั้ง!
+                        </p>
+                        
+                        {soundEnabled && (
+                          <div className="pt-1">
+                            {isIntroSpeaking ? (
+                              <button onClick={(e) => { e.stopPropagation(); playSound('click'); window.speechSynthesis.cancel(); }} className="px-3.5 py-1.5 bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 font-bold rounded-lg text-xs flex items-center gap-1.5 text-rose-300 transition-all">
+                                <CustomIcon name="volume-x" className="w-3.5 h-3.5" /> หยุดฟังเสียงพากย์ตำนาน
+                              </button>
+                            ) : (
+                              <button onClick={(e) => { e.stopPropagation(); playSound('click'); handleUserInteractionMusicCheck(); speakRobotStory(); }} className="px-3.5 py-1.5 bg-purple-600/20 hover:bg-purple-600/40 border border-purple-500/40 font-bold rounded-lg text-xs flex items-center gap-1.5 text-purple-300 transition-all shadow-md">
+                                <CustomIcon name="volume-2" className="w-3.5 h-3.5 text-purple-400" /> 🤖 ฟังเสียงบอทกลไกพากย์ไทยตำนานโบราณ
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-3 pt-2 justify-center md:justify-start w-full">
+                        <button 
+                          onClick={() => { playSound('click'); handleUserInteractionMusicCheck(); setStudyStep(1); setScreen('study-core'); }}
+                          className="prevent-split px-5 py-4 bg-gradient-to-b from-slate-900 to-emerald-950 border border-emerald-500/50 hover:border-emerald-400 text-emerald-300 font-bold text-xs rounded-xl shadow-lg hover:scale-103 transition-all flex items-center justify-center gap-2.5 flex-1"
+                        >
+                          <CustomIcon name="book-open" className="w-4 h-4 text-emerald-400" />
+                          <span>📖 คัมภีร์ฝึกฝนก่อนรบ</span>
+                        </button>
+                        
+                        <button 
+                          onClick={() => { playSound('click'); handleUserInteractionMusicCheck(); setScreen('game-manual'); }}
+                          className="prevent-split px-5 py-4 bg-gradient-to-b from-slate-900 to-amber-950 border border-amber-500/50 hover:border-amber-400 text-amber-300 font-bold text-xs rounded-xl shadow-lg hover:scale-103 transition-all flex items-center justify-center gap-2.5 flex-1"
+                        >
+                          <CustomIcon name="help" className="w-4 h-4 text-amber-400" />
+                          <span>🧭 คู่มือการเล่นละเอียด</span>
+                        </button>
+                        
+                        <button 
+                          onClick={() => { playSound('click'); handleUserInteractionMusicCheck(); setScreen('mode-select'); }}
+                          className="prevent-split px-5 py-4 bg-gradient-to-b from-slate-900 to-purple-950 border border-fuchsia-500/60 hover:border-fuchsia-400 text-fuchsia-300 font-bold text-xs rounded-xl shadow-xl hover:scale-103 transition-all flex items-center justify-center gap-2.5 flex-1"
+                        >
+                          <CustomIcon name="play" className="w-4 h-4 text-fuchsia-400" />
+                          <span>⚡ อัญเชิญแท่นเล่นเกม</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div className="md:col-span-5 flex justify-center"><SciFiCastleLogo /></div>
+                  </div>
+                )}
+
+                {/* 1.8 STUDY CORE */}
+                {screen === 'study-core' && (
+                  <div className="max-w-3xl w-full bg-slate-950/90 border-2 border-emerald-500/40 rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl animate-in fade-in duration-300">
+                    <div className="flex justify-between items-center border-b border-purple-900/40 pb-3">
+                      <div className="flex items-center gap-2">
+                        <CustomIcon name="book-open" className="w-6 h-6 text-emerald-400" />
+                        <h3 className="text-xl font-black text-emerald-400">หอสมุดฝึกฝนคณิตเวทแห่งนูเมราลา</h3>
+                      </div>
+                      <span className="text-xs bg-emerald-950 text-emerald-300 px-3 py-1 rounded-full font-bold">ขั้นตอนการเรียนรู้: {studyStep} / 4</span>
+                    </div>
+
+                    {studyStep === 1 && (
+                      <div className="space-y-4 animate-in fade-in duration-200">
+                        <h4 className="text-lg font-bold text-amber-300">📖 บทที่ 1: ความหมายของการแยกตัวประกอบ</h4>
+                        <p className="text-sm text-purple-200 leading-relaxed">
+                          การแยกตัวประกอบ คือการเขียนแสดงจำนวนนับนั้น ๆ ในรูปของ <strong className="text-emerald-400">ผลคูณของจำนวนเฉพาะ</strong>
+                        </p>
+                        <p className="text-sm text-purple-200 leading-relaxed">
+                          ลองพิจารณาตัวเลข <strong className="text-fuchsia-400 text-lg">12</strong>:
+                          เราสามารถเขียนในรูปผลคูณได้หลากหลาย เช่น <strong className="text-purple-300">3 x 4</strong> หรือ <strong className="text-purple-300">2 x 6</strong> แต่เลข 4 และ 6 ยังไม่ใช่จำนวนเฉพาะ!
+                        </p>
+                        <div className="bg-purple-950/20 p-4 rounded-xl border border-purple-900/40">
+                          <p className="text-xs text-amber-200/90">
+                            การแยกตัวประกอบที่แท้จริงของ 12 จึงต้องเขียนเป็น <strong className="text-emerald-400 text-sm">2 x 2 x 3</strong> เท่านั้น เนื่องจากทั้ง 2 และ 3 เป็นจำนวนเฉพาะที่ไม่สามารถแยกย่อยได้อีกแล้ว!
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {studyStep === 2 && (
+                      <div className="space-y-4 animate-in fade-in duration-200">
+                        <h4 className="text-lg font-bold text-amber-300">📖 บทที่ 2: วิธีการหาตัวประกอบ</h4>
+                        <p className="text-sm text-purple-200 leading-relaxed">
+                          <strong>ตัวประกอบ (Factors)</strong> ของจำนวนนับใด ๆ คือ จำนวนนับที่สามารถนำไป <strong className="text-emerald-400">หารจำนวนนับนั้นได้ลงตัวพอดี</strong> โดยไม่มีเศษเหลือ
+                        </p>
+                        <p className="text-sm text-purple-200 leading-relaxed">
+                          ตัวอย่างเช่น การหาตัวประกอบทั้งหมดของ <strong className="text-fuchsia-400 text-lg">10</strong>:
+                        </p>
+                        <ul className="text-xs text-purple-300 space-y-1.5 bg-slate-900/80 p-4 rounded-xl border border-purple-950">
+                          <li>• 10 หารด้วย <strong>1</strong> ลงตัว (10 / 1 = 10)</li>
+                          <li>• 10 หารด้วย <strong>2</strong> ลงตัว (10 / 2 = 5)</li>
+                          <li>• 10 หารด้วย <strong>5</strong> ลงตัว (10 / 5 = 2)</li>
+                          <li>• 10 หารด้วย <strong>10</strong> ลงตัว (10 / 10 = 1)</li>
+                        </ul>
+                        <p className="text-xs text-amber-200">
+                          ดังนั้น ตัวประกอบทั้งหมดของ 10 คือ <strong className="text-emerald-400">1, 2, 5, และ 10</strong>
+                        </p>
+                      </div>
+                    )}
+
+                    {studyStep === 3 && (
+                      <div className="space-y-4 animate-in fade-in duration-200">
+                        <h4 className="text-lg font-bold text-amber-300">📖 บทที่ 3: ตัวประกอบเฉพาะ</h4>
+                        <p className="text-sm text-purple-200 leading-relaxed">
+                          ก่อนอื่นมาทบทวน <strong>จำนวนเฉพาะ (Prime Numbers)</strong> กันก่อน: คือจำนวนนับที่มากกว่า 1 และมีตัวหารลงตัวเพียงแค่ 2 ตัวเท่านั้น คือ <strong className="text-fuchsia-400">1 และตัวมันเอง</strong> (เช่น 2, 3, 5, 7, 11, 13, 17, 19...)
+                        </p>
+                        <div className="bg-purple-950/20 p-4 rounded-xl border border-purple-950 grid grid-cols-1 gap-2 pt-2">
+                          <p className="text-xs text-purple-300">
+                            <strong>ตัวประกอบเฉพาะ</strong> คือ ตัวประกอบของจำนวนนับใด ๆ ที่มีสถานะเป็นจำนวนเฉพาะด้วย
+                          </p>
+                          <p className="text-xs text-amber-200">
+                            จากตัวอย่างของเลข 10 ตัวประกอบทั้งหมดคือ 1, 2, 5, 10 ซึ่งในนี้มีเพียง <strong className="text-emerald-400">2 และ 5</strong> เท่านั้นที่เป็นจำนวนเฉพาะ เราจึงเรียก 2 และ 5 ว่าเป็นตัวประกอบเฉพาะของ 10
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {studyStep === 4 && (
+                      <div className="space-y-4 animate-in fade-in duration-200">
+                        <h4 className="text-lg font-bold text-amber-300">📖 บทที่ 4: สรุปหลักการแยกตัวประกอบ</h4>
+                        <p className="text-sm text-purple-200 leading-relaxed">
+                          เมื่อรวบรวมความรู้ทั้งหมด การกอบกู้รอยแยกเปลือกโลกของอาณาจักรนูเมราลาจะง่ายมาก! หลักการหลักคือการสลายจำนวนเป้าหมายให้เหลือเพียงผลคูณของจำนวนเฉพาะ
+                        </p>
+                        <div className="grid grid-cols-2 gap-3 pt-1">
+                          <div className="bg-slate-900/90 p-4 rounded-xl border border-purple-950 text-center">
+                            <span className="text-xs text-purple-400 block font-bold mb-1">ตัวอย่างที่ 1: เลข 30</span>
+                            <strong className="text-emerald-400 text-lg font-mono">2 x 3 x 5</strong>
+                          </div>
+                          <div className="bg-slate-900/90 p-4 rounded-xl border border-purple-950 text-center">
+                            <span className="text-xs text-purple-400 block font-bold mb-1">ตัวอย่างที่ 2: เลข 18</span>
+                            <strong className="text-emerald-400 text-lg font-mono">2 x 3 x 3</strong>
+                          </div>
+                        </div>
+                        <p className="text-xs text-amber-300 text-center font-bold animate-pulse pt-2">
+                          "คุณพร้อมที่จะไปทำหน้าที่ Factor Architect เพื่อกู้คืนดินแดนหรือยัง?"
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between pt-4 border-t border-purple-900/40">
+                      {studyStep > 1 ? (
+                        <button 
+                          onClick={() => { playSound('click'); setStudyStep(p => p - 1); }}
+                          className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-purple-300 font-bold text-xs rounded-xl border border-purple-950"
+                        >
+                          ย้อนกลับ
+                        </button>
+                      ) : (
+                        <button 
+                          onClick={() => { playSound('click'); setScreen('landing'); }}
+                          className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-purple-400 font-bold text-xs rounded-xl border border-purple-950"
+                        >
+                          ออกจากหอสมุด
+                        </button>
+                      )}
+
+                      {studyStep < 4 ? (
+                        <button 
+                          onClick={() => { playSound('click'); setStudyStep(p => p + 1); }}
+                          className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-slate-100 font-black text-xs rounded-xl flex items-center gap-1"
+                        >
+                          <span>บทถัดไป</span> <CustomIcon name="chevron-right" className="w-4 h-4 text-slate-950"/>
+                        </button>
+                      ) : (
+                        <button 
+                          onClick={() => { playSound('click'); setScreen('mode-select'); }}
+                          className="prevent-split px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-400 font-black text-slate-100 text-xs rounded-xl shadow-lg hover:scale-102 transition-all"
+                        >
+                          🎓 เรียนจบแล้ว! ไปทำภารกิจกันเลย
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* 1.9 GAME MANUAL */}
+                {screen === 'game-manual' && (
+                  <div className="max-w-3xl w-full bg-slate-950/90 border-2 border-amber-500/40 rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xl animate-in fade-in duration-300">
+                    <div className="flex items-center gap-2 border-b border-purple-900/40 pb-3">
+                      <CustomIcon name="help" className="w-6 h-6 text-amber-400" />
+                      <h3 className="text-xl font-black text-amber-400">คัมภีร์คู่มือการเล่นเกมแบบละเอียด</h3>
+                    </div>
+
+                    <div className="space-y-4 text-xs sm:text-sm text-purple-200 overflow-y-auto max-h-[24rem] pr-2">
+                      <div className="space-y-1.5">
+                        <h4 className="font-bold text-amber-300 text-sm">⏱️ โหมดที่ 1: แข่งกับเวลาเดี่ยว (Time Attack)</h4>
+                        <p>• ในโหมดนี้ผู้เล่นต้องป้อนชื่อและเลือกระดับความยาก (ง่าย 45วิ, ปานกลาง 60วิ, ยาก 90วิ) หรือเลือกโหมดฝึกซ้อมอิสระที่ไม่มีการจำกัดเวลา</p>
+                        <p>• ระบบจะทำการสุ่มตัวเลขศิลาสะกดขึ้นมาแบบไม่ซ้ำกัน ผู้เล่นต้องคลิกการ์ดจำนวนเฉพาะด้านล่างเพื่อนำมาคูณกันให้ได้ยอดเท่ากับเลขศิลา</p>
+                        <p>• เมื่อคูณสำเร็จ จะเกิดแอนิเมชันสะสมการ์ดสีทองลอยเข้าคลัง และตัวเลขศิลาถัดไปจะถูกสุ่มขึ้นมาต่อเนื่องจนกว่าเวลาจะหมด</p>
+                      </div>
+
+                      <div className="space-y-1.5 border-t border-purple-950 pt-3">
+                        <h4 className="font-bold text-rose-400 text-sm">⚔️ โหมดที่ 2: สมรภูมิแบตเทิ้ล (Battle Arena)</h4>
+                        <p>• โหมดเล่นกันหลายคน (2 ถึง 4 คน) สามารถพิมพ์ชื่อของตนเองได้จริงและสลับเทิร์นกันทำโจทย์เลขภายในเวลา 15 วินาทีต่อรอบ</p>
+                        <p>• **สำคัญมาก!** ในโหมดนี้ระบบจะไม่โชว์ผลรวมการคูณของการ์ดที่ผู้เล่นกดรวมอยู่ ผู้เล่นต้องคิดเลขและคำนวณในใจให้แม่นยำ</p>
+                        <p>• เมื่อมั่นใจคำตอบแล้ว ต้องกดปุ่ม **"🔥 ร่ายเวทโจมตี"** เพื่อยิงคำตอบไปตรวจสอบ:</p>
+                        <p className="text-emerald-400 font-semibold pl-4">{"->"} หากตอบถูก: ผู้เล่นจะได้รับสิทธิ์ในการคลิกสัญลักษณ์คู่ต่อสู้ทางแถบซ้ายเพื่อลดพลังชีวิตเพื่อนได้ 2 HP</p>
+                        <p className="text-rose-400 font-semibold pl-4">{"->"} หากตอบผิด: พลังเวทจะระเบิดย้อนกลับทำให้พลังชีวิต (HP) ของผู้เล่นลดลงทีวี 1 HP โดยไม่ต้องรอเวลาหมด!</p>
+                        <p>• หากตาไหนเป็นเทิร์นของบอท AI ระบบจะเป็นผู้แยกตัวประกอบสลักคำตอบและยิงเวทแทนให้โดยอัตโนมัติ</p>
+                      </div>
+
+                      <div className="space-y-1.5 border-t border-purple-950 pt-3 bg-purple-950/15 p-3 rounded-xl">
+                        <h4 className="font-bold text-emerald-400 text-xs uppercase tracking-widest">💡 เคล็ดลับดาราศาสตร์คณิตเวท:</h4>
+                        <p className="text-xs">ลงท้ายด้วยเลขคู่ให้ใช้อัญมณีเฉพาะหมายเลข 2เป็นหลัก, ลงท้ายด้วยเลข 5 หรือ 0 ให้ใช้อัญมณีหมายเลข 5 และฝึกหาตัวประกอบจากคัมภีร์ฝึกฝนบ่อย ๆ จะช่วยให้นึกรหัสผลคูณได้อย่างว่องไว!</p>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end pt-3 border-t border-purple-900/40">
+                      <button onClick={() => setScreen('landing')} className="px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs rounded-xl shadow-md">
+                        รับทราบและบันทึกวิชา
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 2. MODE SELECT */}
+                {screen === 'mode-select' && (
+                  <div className="max-w-3xl w-full bg-slate-950/80 border border-purple-900/40 rounded-3xl p-6 sm:p-10 text-center space-y-6">
+                    <h3 className="text-2xl font-black text-slate-100">โปรดเลือกวิถีการกู้ภัย</h3>
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      {/* แก้ไขให้ปุ่มใช้คำสั่ง setGameMode ได้อย่างปลอดภัย */}
+                      <button 
+                        onClick={() => { playSound('click'); setGameMode('adventure'); setScreen('setup-solo'); }} 
+                        className="p-6 bg-slate-900 border border-purple-900/40 hover:border-purple-500 rounded-2xl text-left space-y-3 transition-all hover:border-purple-400 transition-colors"
+                      >
+                        <div className="w-10 h-10 bg-purple-500/10 text-purple-400 rounded-xl flex items-center justify-center"><CustomIcon name="clock"/></div>
+                        <h4 className="font-bold text-purple-200 text-base">โหมดที่ 1: แข่งกับเวลาเดี่ยว</h4>
+                        <p className="text-xs text-purple-400">แยกตัวประกอบสะสมคะแนนส่วนตัว สุ่มเลขหมุนเวียนไปเรื่อย ๆ แบบไม่ซ้ำซ้อน</p>
+                      </button>
+                      <button 
+                        onClick={() => { playSound('click'); setupBattleArena(); }} 
+                        className="p-6 bg-slate-900 border border-rose-900/40 hover:border-rose-500 rounded-2xl text-left space-y-3 transition-all hover:border-rose-400 transition-colors"
+                      >
+                        <div className="w-10 h-10 bg-rose-500/10 text-rose-400 rounded-xl flex items-center justify-center"><CustomIcon name="swords"/></div>
+                        <h4 className="font-bold text-rose-200 text-base">โหมดที่ 2: สมรภูมิแบตเทิ้ลหลายคน</h4>
+                        <p className="text-xs text-rose-400">ระดมเพื่อน 2-4 คน พิมพ์ชื่อประลอง สลับเทิร์นแก้ปริศนาและล็อกเป้าโจมตีกัน</p>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. SETUP SOLO */}
+                {screen === 'setup-solo' && (
+                  <div className="max-w-xl w-full bg-slate-950/80 border border-purple-900/40 rounded-3xl p-6 space-y-4">
+                    {/* ตรวจสอบใส่ text-white ป้องกันสีกรอกตัวอักษรกลืนหาย */}
+                    <h3 className="text-xl font-black text-white text-center">ลงนามนักปราชญ์ท้าชิงเวลา</h3>
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-purple-400 mb-1">ชื่อผู้ท้าชิง:</label>
+                        <input type="text" value={soloPlayerName} onChange={e=>setSoloPlayerName(e.target.value)} className="w-full bg-slate-900 border border-purple-900/50 rounded-xl p-3 text-sm focus:outline-none text-white font-extrabold shadow-inner"/>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-purple-400 mb-1">ระดับความยากดวงดาว:</label>
+                        <div className="grid grid-cols-3 gap-2">
+                          {Object.keys(LEVEL_PRESETS).map(k=>(
+                            <button key={k} onClick={()=>setSoloDifficulty(k)} className={`py-2 text-xs font-bold rounded-lg border transition-all ${soloDifficulty===k?'bg-purple-600 border-purple-400 text-white shadow-lg':'bg-slate-900 border-purple-300 text-purple-200 hover:bg-slate-800'}`}>{LEVEL_PRESETS[k].name}</button>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-purple-400 mb-1">กติกาจับเวลา:</label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button onClick={()=>setSoloTimerMode('timed')} className={`py-2 text-xs font-bold rounded-lg border transition-all ${soloTimerMode==='timed'?'bg-fuchsia-600 text-white border-fuchsia-400 shadow-lg':'bg-slate-900 border-purple-300 text-purple-200 hover:bg-slate-800'}`}>⏱️ โหมดท้าทายเวลา</button>
+                          <button onClick={()=>setSoloTimerMode('practice')} className={`py-2 text-xs font-bold rounded-lg border transition-all ${soloTimerMode==='practice'?'bg-fuchsia-600 text-white border-fuchsia-400 shadow-lg':'bg-slate-900 border-purple-300 text-purple-200 hover:bg-slate-800'}`}>🧘 โหมดฝึกซ้อมฟรี</button>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex justify-between pt-3">
+                      <button onClick={() => setScreen('mode-select')} className="text-xs text-purple-400 hover:text-purple-300">ย้อนกลับ</button>
+                      <button onClick={startSoloGame} className="px-5 py-2 bg-purple-600 text-white font-bold text-xs rounded-lg hover:bg-purple-500 shadow-md">เริ่มมิติท้าทาย</button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. SETUP BATTLE */}
+                {screen === 'setup-battle' && (
+                  <div className="max-w-2xl w-full bg-slate-950/80 border border-purple-900/40 rounded-3xl p-6 sm:p-8 space-y-4 animate-in fade-in duration-300">
+                    <h3 className="text-xl font-black text-white text-center">ระดมนักรบกวาดสมรภูมิ (โหมด 2)</h3>
+                    <div className="space-y-4">
+                      {/* เลือกระดับความยาก */}
+                      <div className="space-y-2">
+                        <label className="block text-xs font-bold text-purple-400 uppercase tracking-wider">ระดับความท้าทายของสมการเวทมนตร์ (สุ่มโจทย์แบบแบ่งกลุ่มระดับ):</label>
+                        <div className="grid grid-cols-3 gap-2">
+                          {Object.keys(LEVEL_PRESETS).map((key) => (
+                            <button 
+                              key={key} 
+                              onClick={()=>{ playSound('click'); setBattleDifficulty(key); }} 
+                              className={`py-2 text-xs font-bold rounded-lg border transition-all ${battleDifficulty === key ? 'bg-rose-600 text-white border-rose-500 shadow-md' : 'bg-slate-900 border-purple-300 text-purple-200 hover:bg-slate-800'}`}
+                            >
+                              {LEVEL_PRESETS[key].name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* เลือจำนวนผู้เล่น */}
+                      <div className="space-y-2">
+                        <label className="block text-xs font-bold text-purple-400 uppercase tracking-wider">จำนวนสหายร่วมรบ:</label>
+                        <div className="grid grid-cols-3 gap-3">
+                          {[2, 3, 4].map(num => (
+                            <button 
+                              key={num} 
+                              onClick={() => { 
+                                playSound('click'); 
+                                setBattlePlayerCount(num); 
+                                const currentArr = Array.from({ length: num }, (_, i) => ({
+                                  id: i + 1,
+                                  name: battlePlayers[i]?.name || `ผู้เล่นที่ ${i + 1}`,
+                                  isBot: false,
+                                  hp: 10,
+                                  maxHp: 10,
+                                  class: battlePlayers[i]?.class || Object.keys(CLASSES)[i % 4],
+                                  avatar: CLASSES[battlePlayers[i]?.class || Object.keys(CLASSES)[i % 4]].icon,
+                                  collected: []
+                        }));
+                        setBattlePlayers(currentArr);
+                      }} 
+                      className={`py-2.5 rounded-xl border text-xs font-bold transition-all ${battlePlayerCount===num ? 'bg-purple-600 text-white border-purple-500 shadow-md' : 'bg-slate-900 border-purple-300 text-purple-200 hover:bg-slate-800'}`}
+                    >
+                      {num} ผู้เล่น
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* พิมพ์ชื่อผู้เล่น */}
+              <div className="grid sm:grid-cols-2 gap-3 pt-2">
+                {battlePlayers.map((p, idx)=>(
+                  <div key={p.id} className="bg-slate-900 p-3 rounded-xl border border-purple-950 space-y-2">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-purple-400 font-bold">สหายรบ #{p.id}</span>
+                      <label className="flex items-center gap-1 cursor-pointer text-white font-bold">
+                        {/* ปรับปรุงแอตทริบิวต์ class เป็น className เพื่อความเสถียรของรันไทม์ React */}
+                        <input type="checkbox" checked={p.isBot} onChange={e=>{ const u=[...battlePlayers]; u[idx].isBot=e.target.checked; u[idx].name=e.target.checked?`บอท ${CLASSES[p.class].name.split(' ')[2] || CLASSES[p.class].name.split(' ')[0]}`:`ผู้เล่นที่ ${p.id}`; setBattlePlayers(u); }} className="w-3 h-3"/> <span className="text-[10px] text-purple-300">บอท AI</span></label>
+                    </div>
+                    <input type="text" value={p.name} disabled={p.isBot} onChange={e=>{ const u=[...battlePlayers]; u[idx].name=e.target.value; setBattlePlayers(u); }} className="w-full bg-slate-950 border border-purple-900 p-2 rounded-lg text-xs font-bold text-white shadow-inner focus:outline-none focus:border-purple-500"/>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-between pt-3 border-t border-purple-900/30">
+              <button onClick={() => { playSound('click'); setScreen('mode-select'); }} className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-purple-400 text-xs font-bold rounded-lg border border-purple-900/30">ย้อนกลับ</button>
+              <button onClick={launchBattleMode} className="px-6 py-2 bg-gradient-to-r from-rose-600 to-purple-600 text-white font-black text-xs rounded-lg shadow-md hover:brightness-110">เปิดประตูศึก</button>
+            </div>
+          </div>
+        )}
+
+        {/* 5. ADVENTURE MODE (PLAYING) */}
+        {screen === 'adventure' && (
+          <div className="max-w-4xl w-full grid md:grid-cols-12 gap-6 animate-in fade-in duration-300">
+            <div className="md:col-span-8 bg-slate-900 border border-purple-900/40 p-6 rounded-3xl space-y-5 shadow-2xl">
+              <div className="flex justify-between items-center pb-2 border-b border-purple-950">
+                <div><span className="text-xs text-fuchsia-400 block font-bold">ผู้กล้า: {soloPlayerName}</span><span className="text-sm font-bold text-slate-200">กู้แกนแผ่นดินสำเร็จแล้ว: <strong className="text-amber-400 text-base">{soloSuccessCount}</strong> แห่ง</span></div>
+                <div className="text-sm font-bold text-slate-200">{"⏱️ เวลาเหลือ: "}{soloTimerMode === 'practice' ? '🧘 ฝึกซ้อมฟรี' : `${soloTimeLeft} วินาที`}</div>
+              </div>
+              <div className="bg-slate-950 border border-purple-900 rounded-2xl p-6 text-center space-y-4">
+                <span className="text-xs font-bold text-purple-400 tracking-widest block uppercase">ศิลาสะกดหมายเลข</span>
+                <div className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-b from-white to-purple-500 font-mono">{soloTarget}</div>
+                <div className="flex flex-wrap justify-center items-center gap-1.5 min-h-[3rem]">
+                  {soloFactors.map((f, i)=>(
+                    <button key={i} onClick={()=>{ removeSoloFactor(i); }} className="bg-gradient-to-r from-purple-600 to-pink-500 text-slate-950 text-xs font-black px-2.5 py-1 rounded-md">{f} ×</button>
+                  ))}
+                </div>
+                <div className="text-xs text-purple-300">ผลคูณสะสมปัจจุบัน: <strong className="text-amber-400 text-sm">{soloFactors.reduce((a,c)=>a*c,1)}</strong></div>
+              </div>
+              <div className="flex gap-2"><button onClick={()=>setSoloFactors([])} className="w-full py-2 bg-slate-950 border border-purple-900 text-xs rounded-lg text-purple-400 font-bold hover:text-purple-300 hover:border-purple-700 transition-colors">ล้างศิลาคำตอบ</button></div>
+              
+              {/* คลังสะสมแผ่นการ์ดโบราณประจำตัวผู้เล่นเดี่ยว */}
+              <div className="mt-4 bg-slate-950/60 p-4 rounded-2xl border border-purple-900/40">
+                <span className="text-xs font-bold text-amber-400 block mb-2">📦 คลังแผ่นการ์ดอาณาจักรที่สะสมแล้ว:</span>
+                {soloCollectedCards.length === 0 ? (
+                  <span className="text-xs text-purple-400 italic">ยังไม่มีการ์ดสะสม (แก้ปริศนาตัวเลขเพื่อรับการ์ด)</span>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {soloCollectedCards.map((card, i) => (
+                      <div key={i} className="bg-gradient-to-b from-amber-500/20 to-yellow-500/10 border border-amber-500/40 rounded-lg px-2.5 py-1 text-xs text-amber-300 font-mono font-bold flex items-center gap-1 shadow-sm text-center">
+                        <CustomIcon name="sparkles" className="w-3.5 h-3.5 text-amber-400" />
+                        {card}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+            </div>
+            <div className="md:col-span-4 space-y-4">
+              <div className="bg-gradient-to-b from-purple-950/40 to-slate-950 p-4 rounded-2xl border border-purple-500/30 text-center space-y-2">
+                <span className="text-[10px] text-amber-300 font-black block uppercase">🔮 วิหารมนตราคำใบ้ AI</span>
+                <button onClick={handleAiSoloHint} className="w-full py-2 bg-gradient-to-r from-purple-600 to-amber-500 text-slate-100 font-black text-xs rounded-xl hover:brightness-110">อัญเชิญภูตเวทช่วยใบ้</button>
+              </div>
+              <div className="bg-slate-950 p-4 rounded-2xl border border-purple-950 grid grid-cols-2 gap-2">
+                {PRIME_CARDS.map(p=>(
+                  <button key={p} onClick={()=>addSoloFactor(p)} className="py-3 bg-slate-900 border border-purple-900/40 hover:border-fuchsia-500 rounded-xl text-base font-black font-mono text-purple-200 transition-all active:scale-95">{p}</button>
+                ))}
+              </div>
+            </div>
+
+            {/* OVERLAY สรุปผลตอนหมดเวลา */}
+            {soloStatus==='timeout' && (() => {
+              const rankInfo = getSoloRankInfo(soloSuccessCount);
+              return (
+                <div className="fixed inset-0 bg-black/90 flex items-center justify-center p-4 z-50">
+                  <div className="bg-slate-900 border-2 border-purple-500/60 rounded-3xl text-center space-y-5 max-w-sm w-full">
+                    <CosmicMedal type={rankInfo.medal} />
+                    <div className="space-y-1">
+                      <span className="text-[10px] tracking-widest text-fuchsia-400 uppercase font-extrabold block">สรุปรายงานเกียรติยศกู้ภัย</span>
+                      <h4 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-200">ภารกิจประสานแผ่นดินเสร็จสิ้น!</h4>
+                      <p className="text-xs text-purple-300">สภากลางสถาปนาเหรียญรางวัลแก่ {soloPlayerName}</p>
+                    </div>
+                    <div className="bg-slate-950/80 p-5 rounded-2xl border border-purple-900/60 space-y-3">
+                      <div className="flex justify-between items-center text-xs border-b border-purple-900/30 pb-2">
+                        <span className="text-purple-400 font-bold">แผ่นดินที่กู้สำเร็จ:</span>
+                        <strong className="text-emerald-400 font-mono text-lg">{soloSuccessCount} ดินแดน</strong>
+                      </div>
+                      <div className="flex justify-between items-center text-xs border-b border-purple-900/30 pb-2">
+                        <span className="text-purple-400 font-bold">ตราเกียรติยศ (Rank):</span>
+                        <strong className={`font-black tracking-widest text-lg ${rankInfo.color}`}>{rankInfo.rank}</strong>
+                      </div>
+                      <div className="text-left">
+                        <span className="text-[10px] text-fuchsia-400 font-black block uppercase mb-1">สมญานามสถาปนิก:</span>
+                        <p className={`text-xs font-bold ${rankInfo.color}`}>{rankInfo.title}</p>
+                        <p className="text-[11px] text-purple-300/80 leading-relaxed mt-1.5">{rankInfo.desc}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button onClick={()=>{setScreen('landing'); setSoloFactors([]);}} className="flex-grow py-3 bg-purple-600 hover:bg-purple-755 text-white font-black rounded-xl text-xs font-bold">กลับหน้าหลักหลัก</button>
+                      <button onClick={startSoloGame} className="flex-grow py-3 bg-slate-800 hover:bg-slate-755 text-purple-300 font-bold rounded-xl text-xs border border-purple-900" style={{border: '1px solid rgba(147, 51, 234, 0.4)'}}>เริ่มสงครามใหม่อีกครั้ง</button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* 6. BATTLE MODE (PLAYING SMARUPHUM) */}
+        {screen === 'battle' && battleQuestion && (
+          <div className="max-w-5xl w-full grid md:grid-cols-12 gap-6 py-4 animate-in fade-in duration-300">
+            <div className="md:col-span-5 bg-slate-950 border border-purple-900/50 p-4 rounded-3xl space-y-4">
+              <div className="flex justify-between items-center text-xs border-b border-purple-950 pb-2">
+                <span className="text-rose-400 font-bold uppercase">สมรภูมิรอยแยกเดือด</span>
+                <span className="bg-rose-500/10 text-rose-400 px-2 py-0.5 rounded font-bold">รอบที่ {battleRound}</span>
+              </div>
+              <div className="space-y-2">
+                {battlePlayers.map((p, idx)=>{
+                  const isDead = p.hp<=0; 
+                  const isTurn = idx===currentTurnIdx;
+                  // ปรับเปลี่ยนพารามิเตอร์การจัดวางแท็บ CSS ภายใน Expression ให้มีความสมดุลและถูกต้องล้านเปอร์เซ็นต์ ไร้ปัญหาสมรรถนะ syntax error
+                  const cardBgStyle = isDead 
+                    ? 'opacity-30 border-slate-950 bg-black/40' 
+                    : (isTurn 
+                       ? 'border-amber-400 bg-purple-950/30 ring-1 ring-amber-400' 
+                       : 'border-purple-950 bg-slate-900/40');
+                  const activeSelectStyle = (battlePhase==='target-selection' && !isDead && !isTurn)
+                    ? 'ring-2 ring-rose-500 cursor-pointer hover:border-rose-400'
+                    : '';
+                  return (
+                    <div 
+                      key={p.id} 
+                      onClick={()=>{ if(battlePhase==='target-selection' && !isDead && !isTurn) executeAttackOnPlayer(p.id); }} 
+                      className={`p-3.5 rounded-2xl border-2 transition-all relative overflow-hidden flex flex-col justify-between ${cardBgStyle} ${activeSelectStyle}`}
+                    >
+                      <div className="flex justify-between items-center text-xs text-white font-bold">
+                        <span className="font-bold flex items-center gap-1"><span className={`w-2 h-2 rounded-full bg-gradient-to-r ${CLASSES[p.class].color}`}></span> {p.name} {isTurn&&'⚔️'}</span>
+                        <span className="font-mono font-bold">{isDead?'สิ้นชีพ':`${p.hp}/${p.maxHp} HP`}</span>
+                      </div>
+                      {!isDead && (
+                        <div className="w-full bg-black h-1 rounded-full overflow-hidden mt-1.5">
+                          <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full" style={{width:`${(p.hp/p.maxHp)*100}%`}}></div>
+                        </div>
+                      )}
+                      
+                      {/* ส่วนแสดงเหรียญ/แผ่นการ์ดสะสมของสหายร่วมรบแต่ละคนตามสั่ง */}
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {p.collected && p.collected.map((c, ci) => (
+                          <span key={ci} className="bg-amber-500/10 border border-amber-500/30 rounded px-1.5 py-0.5 text-[9px] font-bold text-amber-300 font-mono flex items-center gap-0.5 animate-pulse">
+                            🎴 {c}
+                          </span>
+                        ))}
+                      </div>
+
+                      {battlePhase==='target-selection' && !isDead && !isTurn && (
+                        <div className="mt-2 text-[9px] bg-rose-600 text-white text-center rounded py-1 font-bold uppercase tracking-wider animate-pulse">กดเพื่อคลิกโจมตีใส่คนนี้!</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="bg-black/60 p-2.5 rounded-lg border border-purple-950 h-28 overflow-y-auto text-[10px] text-purple-300 space-y-1">
+                {battleLog.map((l, i)=><p key={i} className="border-b border-purple-950/30 pb-0.5">{l}</p>)}
+              </div>
+            </div>
+
+            <div className="md:col-span-7 bg-slate-900 border border-purple-900/40 p-5 rounded-3xl space-y-4">
+              
+              {battlePlayers[currentTurnIdx]?.isBot ? (
+                <div className="bg-purple-950/30 border border-purple-500/20 p-4 rounded-xl text-center space-y-2 animate-pulse">
+                  <p className="text-sm font-bold text-fuchsia-400">🤖 [บอท] {battlePlayers[currentTurnIdx]?.name} กำลังประมวลผลแก้รหัสแกนดาว...</p>
+                  <div className="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                    <div className="h-full bg-fuchsia-500 animate-pulse" style={{width: '75%'}}></div>
+                  </div>
+                  <span className="text-[10px] text-purple-400 block">ผู้เล่นสหายรบท่านอื่น ไม่สามารถร่วมเล่นได้ในเทิร์นนี้</span>
+                </div>
+              ) : (
+                <div className="bg-gradient-to-r from-pink-950/30 to-purple-950/20 p-3 rounded-xl border border-pink-500/20 flex justify-between items-center text-xs">
+                  <div><span className="text-[10px] text-pink-400 font-bold block text-white">กลยุทธ์ปัญญาอัศวิน</span><p className="text-[9px] text-purple-300">วิเคราะห์ข้อมูลพลังชีวิตของผู้ประลองในสนามรบ</p></div>
+                  <button onClick={handleAiBattleStrategy} className="px-3 py-1.5 bg-pink-600 text-white font-bold rounded-lg text-[10px] hover:bg-pink-500">✨ วิเคราะห์ยุทธศาสตร์</button>
+                </div>
+              )}
+              
+              <div className="flex justify-between items-center text-xs">
+                <span className="font-bold text-slate-300">เทิร์นรบของ: <strong className="text-amber-400">{battlePlayers[currentTurnIdx]?.name}</strong></span>
+                <span className="bg-black border border-purple-950 px-3 py-1 rounded-full font-mono text-rose-400 font-bold">⏱️ {battleTimeLeft} วินาที</span>
+              </div>
+
+              <div className="bg-slate-950 border border-purple-900/40 p-5 rounded-xl text-center space-y-3">
+                <span className="text-[10px] text-purple-400 tracking-wider block font-bold uppercase">ศิลาโจทย์รอบศึกด่วน</span>
+                <div className="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-rose-500 to-amber-500 font-mono">
+                  {battleQuestion?.target}
+                </div>
+                
+                <div className="flex flex-wrap justify-center items-center gap-1 min-h-[2.5rem]">
+                  {playerFactors.map((f, i)=><span key={i} className="bg-rose-600 text-white font-bold text-xs px-2 py-0.5 rounded">{f}</span>)}
+                </div>
+              </div>
+
+              {battlePhase === 'playing' && !battlePlayers[currentTurnIdx]?.isBot && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {PRIME_CARDS.map(p=>(
+                      <button key={p} onClick={()=>addBattleFactor(p)} className="py-2.5 bg-slate-950 border border-purple-900/60 text-xs font-bold font-mono text-purple-200 rounded-lg hover:border-fuchsia-500 transition-all active:scale-95">{p}</button>
+                    ))}
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    <button onClick={()=>setPlayerFactors([])} className="w-1/3 py-2 border border-purple-900 text-[10px] text-purple-400 rounded-lg hover:text-purple-300 hover:border-purple-700">ล้างคำตอบ</button>
+                    
+                    <button 
+                      onClick={handleHumanAttackClick}
+                      className="w-2/3 py-2 bg-gradient-to-r from-amber-500 to-rose-600 text-slate-950 font-black text-xs rounded-lg shadow-lg hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                    >
+                      <CustomIcon name="swords" className="w-3.5 h-3.5 text-slate-950" />
+                      <span>🔥 ร่ายเวทโจมตี!</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {battlePhase === 'target-selection' && (
+                <div className="bg-rose-950/20 border border-rose-500/30 p-4 rounded-xl text-center space-y-1">
+                  <h5 className="text-xs font-black text-rose-400 uppercase tracking-widest flex items-center justify-center gap-1">
+                    <CustomIcon name="globe" className="w-4 h-4 fill-rose-400 animate-spin-slow" /> คลายสะกดสำเร็จ! ได้รับสิทธิ์เลือกเป้าโจมตี!
+                  </h5>
+                  <p className="text-[11px] text-purple-300">กรุณาคลิกเลือกเป้าหมายคู่ต่อสู้รายใดก็ได้ที่อยู่แถบตารางทางซ้าย เพื่อสาดดาเมจพลังเวทใส่เป้าหมายทันทีครับ</p>
+                </div>
+              )}
+
+              {battlePhase === 'round-end' && (
+                <div className="bg-slate-950 p-3 rounded-xl border border-purple-950 text-center">
+                  <button onClick={proceedToNextTurn} className="px-5 py-2 bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white font-black text-xs rounded-xl hover:brightness-110">สลับเปลี่ยนผ่านเทิร์นถัดไป</button>
+                </div>
+              )}
+            </div>
+
+            {battlePhase === 'game-over' && battleWinner && (
+              <div className="fixed inset-0 bg-black/95 flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+                <div className="bg-gradient-to-b from-slate-900 via-[#1e0a3a] to-slate-950 border-4 border-amber-500 rounded-3xl p-6 sm:p-10 text-center space-y-6 max-w-lg w-full card-glow-gold relative overflow-hidden">
+                  <div className="absolute -top-12 -left-12 w-40 h-40 bg-amber-500/10 rounded-full blur-2xl animate-pulse"></div>
+                  <div className="absolute -bottom-12 -right-12 w-40 h-40 bg-fuchsia-500/10 rounded-full blur-2xl animate-pulse"></div>
+
+                  <div className="space-y-4">
+                    <div className="w-24 h-24 bg-gradient-to-tr from-amber-500 to-yellow-300 rounded-full flex items-center justify-center mx-auto border-4 border-amber-400 shadow-xl shadow-amber-900/40 animate-bounce">
+                      <CustomIcon name="crown" className="w-12 h-12 text-slate-950" />
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="text-xs tracking-[0.2em] text-amber-400 font-black uppercase block">✨ THE ULTIMATE FACTOR CHAMPION ✨</span>
+                      <h3 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-200">
+                        มหาศึกผู้พิชิตรอยแยกดารา!
+                      </h3>
+                      <p className="text-xs text-purple-300">อาณาจักรคณิตศาสตร์นูเมราลารอดพ้นภัยพิบัติด้วยพลังจิตปัญญาอันสูงสุด</p>
+                    </div>
+
+                    <div className="bg-slate-950/80 p-6 rounded-2xl border border-amber-500/30 space-y-4">
+                      <div className="text-center">
+                        <span className="text-[10px] text-fuchsia-400 font-black block uppercase mb-1">วีรบุรุษผู้ครอบครองบันลึกทอง:</span>
+                        <span className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-yellow-300 font-sans tracking-wide">
+                          {battleWinner.name}
+                        </span>
+                      </div>
+
+                      <div className="border-t border-purple-900/40 pt-3">
+                        <span className="text-[10px] text-purple-400 font-bold block mb-2">🎴 คลังการ์ดเฉพาะที่ครอบครองสำเร็จ:</span>
+                        {battleWinner.collected && battleWinner.collected.length > 0 ? (
+                          <div className="flex flex-wrap justify-center gap-1.5">
+                            {battleWinner.collected.map((card, ci) => (
+                              <span key={ci} className="bg-amber-500/20 border border-amber-500/40 rounded px-2 py-0.5 text-xs text-amber-300 font-mono font-bold">
+                                {card}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-purple-400 italic">ไม่มีการ์ดที่คัดกรองคำตอบได้ตรงตัว (ชนะด้วยยุทธวิธีบดขยี้ทางใจ!)</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-purple-300/80 leading-relaxed max-w-sm mx-auto text-slate-300">
+                      สภากลางดวงดาวของโรงเรียนบ้านซับบอนขอน้อมเกียรติแต่งตั้งผู้ชนะท่านนี้เข้าทำเนียบสถาปนิกในตำนาน!
+                    </p>
+
+                    <div className="flex gap-3 pt-2">
+                      <button onClick={()=>{setScreen('landing'); setBattleWinner(null);}} className="flex-grow py-3 bg-purple-600 hover:bg-purple-700 text-white font-black rounded-xl text-xs">กลับหน้าหลัก</button>
+                      <button onClick={launchBattleMode} className="flex-grow py-3 bg-slate-800 hover:bg-slate-755 text-purple-300 font-bold rounded-xl text-xs border border-purple-900" style={{border: '1px solid rgba(147, 51, 234, 0.4)'}}>เริ่มสงครามใหม่อีกครั้ง</button>
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 7. CREDITS & MANUAL */}
+        {screen === 'credits' && (
+          <div className="max-w-2xl w-full bg-slate-950/90 border-2 border-purple-900/50 rounded-3xl p-6 space-y-4 text-xs sm:text-sm">
+            <h3 className="text-lg font-black text-amber-300 border-b border-purple-950 pb-2">ᛋ คัมภีร์เวทวิทยาการแยกตัวประกอบ</h3>
+            <div className="space-y-3 text-purple-200 leading-relaxed">
+              <p><strong>🧠 การแยกตัวประกอบเฉพาะ (Prime Factorization):</strong> คือการกระจายตัวเลขสลักเป้าหมายให้อยู่ในรูปผลคูณของจำนวนเฉพาะศักดิ์สิทธิ์ (เช่น 2, 3, 5, 7, 11...) ซึ่งไม่มีเลขอื่นใดมาหารมันลงตัวยกเว้น 1 และตัวมันเอง</p>
+              <p><strong>⚔️ กติกาการสมรภูมิหลายคน (โหมด 2):</strong> สลับสหายร่วมรบกันทำโจทย์เลขภายในเวลาคนละ 15 วินาที ใครแยกผลคูณได้เสร็จสิ้นก่อนจะได้รับสิทธิ์จู่โจมลดเลือด HP ฝ่ายตรงข้ามคนละ 2 หน่วย หากใครตอบผิดหรือเวลาหมด พลังชีวิตตนเองจะลด 1 หน่วยอัตนะมัติเท่ากันหมดอย่างยุติธรรม!</p>
+            </div>
+            <div className="pt-3 text-right">
+              <button onClick={()=>setScreen('landing')} className="px-4 py-2 bg-purple-600 text-white font-bold text-xs rounded-lg hover:bg-purple-500">เข้าใจและปิดคัมภีร์</button>
+            </div>
+          </div>
+        )}
+
+      </main>
+
+      {/* MODAL สำหรับแอนิเมชันสะสมแผ่นการ์ดสีทอง (อัปเกรดแฝงเอฟเฟกต์สะสมการ์ดเรืองแสงทองคำรังสีรอบทิศทางพรีเมียม!) */}
+      {cardCollectAnim && (() => {
+        const collectorName = cardCollectAnim.playerIdx !== undefined 
+          ? battlePlayers[cardCollectAnim.playerIdx]?.name 
+          : soloPlayerName;
+        return (
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+            <div className="bg-gradient-to-b from-slate-900 to-purple-950 border-4 border-amber-500/80 p-6 rounded-3xl text-center space-y-5 max-w-sm w-full card-glow-gold relative overflow-hidden">
+              {/* เอฟเฟกต์แสงสะท้อนเรืองแสงและละอองสะเก็ดดาวฉากหลัง */}
+              <div className="absolute -top-10 -left-10 w-24 h-24 bg-amber-500/20 rounded-full blur-2xl animate-pulse"></div>
+              <div className="absolute -bottom-10 -right-10 w-24 h-24 bg-fuchsia-500/25 rounded-full blur-2xl animate-pulse"></div>
+
+              <div className="w-16 h-16 bg-amber-500/10 rounded-full flex items-center justify-center mx-auto border border-amber-500 shadow-xl animate-bounce">
+                <CustomIcon name="sparkles" className="w-8 h-8 text-amber-300 animate-pulse" />
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-[10px] tracking-widest text-amber-400 font-extrabold block uppercase">คลังเก็บสะสมอัศวิน</span>
+                <h4 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-amber-200">
+                  {collectorName} ได้รับ "แผ่นการ์ด" !
+                </h4>
+                <p className="text-xs text-purple-300">
+                  ถอดรหัสรอยร้าวเปลือกดินสมบูรณ์แบบสำเร็จ
+                </p>
+              </div>
+
+              {/* ปรับปรุงแผ่นการ์ดให้มีออร่าพลาสม่าเรืองแสงสีทองคำระยิบระยับเงาสะท้อนระดับพรีเมียม (Glistening Aura Edge & Pulse) */}
+              <div className="bg-slate-950 py-8 rounded-2xl border-2 border-amber-400 relative overflow-hidden group glowing-card-animation shadow-[0_0_35px_rgba(245,158,11,0.7)] hover:shadow-[0_0_55px_rgba(245,158,11,0.95)] transition-shadow duration-300">
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-in-out"></div>
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.2),transparent_60%)] animate-pulse"></div>
+
+                <span className="text-6xl font-black font-mono text-amber-400 block tracking-wider drop-shadow-[0_0_15px_rgba(245,158,11,0.85)]">
+                  {cardCollectAnim.target}
+                </span>
+                <div className="absolute top-2 left-3 text-[9px] text-amber-400/60 font-bold">CARD</div>
+                <div className="absolute bottom-2 right-3 text-[9px] text-emerald-400 font-extrabold flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                  <span>กอบกู้สำเร็จ</span>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-purple-200 leading-relaxed">
+                แผ่นคีย์รหัสหมายเลข {cardCollectAnim.target} ได้รับการประสานจัดเก็บลงคลังส่วนตัวของผู้กล้าแล้ว!
+              </p>
+
+              <button 
+                onClick={() => setCardCollectAnim(null)}
+                className="w-full py-2.5 bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all hover:scale-102"
+              >
+                {gameMode === 'battle' ? 'ดำเนินการรอบต่อสู้ต่อ' : 'รุดหน้ากู้ด่านต่อไป'}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* MODAL สรุปเกียรยศและผลงานภารกิจกรณีถอยกลับหน้าหลักขณะเล่นค้าง */}
+      {exitSummaryData && (
+        <div className="fixed inset-0 bg-black/95 backdrop-blur-md flex items-center justify-center p-4 z-50">
+          <div className="bg-slate-900 border-2 border-purple-500/50 p-6 rounded-3xl text-center space-y-5 max-w-sm w-full animate-in fade-in duration-300">
+            <div className="w-14 h-14 bg-purple-500/10 rounded-full flex items-center justify-center mx-auto border-purple-500/40">
+              <CustomIcon name="award" className="w-7 h-7 text-purple-400" />
+            </div>
+
+            <div className="space-y-1">
+              <h4 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-200 to-amber-200">
+                รายงานสรุปผลสัมฤทธิ์ภารกิจ
+              </h4>
+              <p className="text-xs text-purple-300">
+                ท่านผู้กล้าได้ตัดสินใจยุติภารกิจกอบกู้กลางคัน
+              </p>
+            </div>
+
+            <div className="bg-slate-950/90 p-4 rounded-xl border border-purple-950 text-left space-y-2">
+              <p className="text-xs text-purple-300">ผู้สืบสานพลัง: <strong className="text-slate-100">{exitSummaryData.playerName}</strong></p>
+              <p className="text-xs text-purple-300">ภารกิจที่ทำค้าง: <strong className="text-amber-300 font-bold">{exitSummaryData.mode === 'adventure' ? 'โหมดเดี่ยวแข่งกับเวลา' : 'สมรภูมิประลอง Battle'}</strong></p>
+              <p className="text-xs text-purple-300">สถิติล่าสุด: <strong className="text-emerald-400 font-bold">{exitSummaryData.text}</strong></p>
+            </div>
+
+            <div className="flex gap-2">
+              <button 
+                onClick={() => { setExitSummaryData(null); }}
+                className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-755 text-purple-300 font-bold text-xs rounded-lg border border-purple-950"
+              >
+                กลับเข้าเล่นด่านต่อ
+              </button>
+              <button 
+                onClick={() => { setExitSummaryData(null); resetEntireGame(); }}
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-lg"
+              >
+                ยืนยันกลับหน้าหลัก
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL สำหรับรับข้อมูล AI คำใบ้ */}
+      {showAiModal && (
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-slate-900 border-2 border-purple-500/50 p-5 rounded-3xl max-w-md w-full text-center space-y-4 relative">
+            <button onClick={()=>setShowAiModal(false)} className="absolute top-3 right-4 font-bold text-purple-400">X</button>
+            <h4 className="text-sm font-black text-amber-300 uppercase tracking-wider">{aiModalTitle}</h4>
+            <div className="bg-black p-4 rounded-xl text-left text-xs min-h-[8rem] flex items-center justify-center">
+              {aiLoading ? <p className="text-purple-400 animate-pulse">🔮 สภาจิตวิญญาณ Gemini กำลังถอดรหัสเวท... โปรดรอสักครู่...</p> : <p className="text-purple-200 leading-relaxed whitespace-pre-line">{aiResponse}</p>}
+            </div>
+            <button onClick={()=>setShowAiModal(false)} className="px-5 py-1.5 bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white font-black text-xs rounded-xl hover:brightness-110 active:scale-95 transition-all shadow-md">น้อมรับคำสั่งสอน</button>
+          </div>
+        </div>
+      )}
+
+      {/* FOOTER BANNER */}
+      <footer className="bg-slate-950 border-t border-purple-950/40 text-center py-4 text-[10px] text-purple-500 space-y-0.5">
+        <p className="font-bold text-amber-400">ᛔ พัฒนาโดย คุณครูวิชุดา ลาชัย โรงเรียนบ้านซับบอน ᛔ</p>
+        <p className="tracking-wider uppercase">© 2026 THE LOST FACTOR - SINGLE-FILE DEPLOYMENT READY</p>
+      </footer>
+
+    </div>
+  );
+}
+
+        // --- RENDER BOOTSTRAP ---
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
